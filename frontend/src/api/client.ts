@@ -1,39 +1,39 @@
 import axios from 'axios';
 
 export const api = axios.create({
-  // baseURL: 'https://aabit.onrender.com/api/v1',
-  baseURL: 'http://localhost:8080/api/v1',
+  baseURL: 'https://aabit.onrender.com/api/v1',
+  // baseURL: 'http://localhost:8080/api/v1',
 });
 
 export interface Tag {
-  id:   string;
+  id: string;
   name: string;
 }
 
 export interface ExperienceResponse {
-  id:              string;
-  timestamp:       string;
+  id: string;
+  timestamp: string;
   markdownContent: string;
-  sensitive:       boolean;
+  sensitive: boolean;
   clientEncrypted: boolean;
-  tags:            string[];
+  tags: string[];
 }
 
 export interface ExperienceRequest {
   markdownContent: string;
-  sensitive:       boolean;
+  sensitive: boolean;
   clientEncrypted: boolean;
-  tags:            string[];
+  tags: string[];
 }
 
 export interface AuthResponse {
   token: string;
-  name:  string;
+  name: string;
   email: string;
 }
 
 export interface VaultMetadata {
-  vaultPinWrapped:    string | null;
+  vaultPinWrapped: string | null;
   vaultPhraseWrapped: string | null;
 }
 
@@ -59,14 +59,14 @@ api.interceptors.response.use(
     } else if (error.response && error.response.data && error.response.data.message) {
       // Dispatch a custom event to our GlobalErrorToast
       window.dispatchEvent(
-        new CustomEvent('api-error', { 
-          detail: { message: error.response.data.message } 
+        new CustomEvent('api-error', {
+          detail: { message: error.response.data.message }
         })
       );
     } else {
       window.dispatchEvent(
-        new CustomEvent('api-error', { 
-          detail: { message: 'An unexpected network error occurred.' } 
+        new CustomEvent('api-error', {
+          detail: { message: 'An unexpected network error occurred.' }
         })
       );
     }
