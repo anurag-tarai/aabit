@@ -1,10 +1,11 @@
-import { useState } from 'react';
-import { Settings as SettingsIcon, Type, ShieldCheck, LogOut, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Settings as SettingsIcon, Type, ShieldCheck, LogOut, X, Database } from 'lucide-react';
 import { useFontSize } from './FontSizeContext';
 import { useTheme, type Theme } from './ThemeContext';
 import { CustomSelect } from './CustomSelect';
 import { vault } from '../../utils/vaultCrypto';
 import { api } from '../../api/client';
+import { backupApi } from '../../api/v2Api';
 import { RegeneratePhraseCard } from './RegeneratePhraseCard';
 
 // ─── Section wrapper ──────────────────────────────────────────────────────────
@@ -88,6 +89,61 @@ export const Settings: React.FC = () => {
   const [loggingOut, setLoggingOut] = useState(false);
   const [showVaultInfo, setShowVaultInfo] = useState(false);
 
+  const [ghRepo, setGhRepo] = useState('');
+  const [ghBranch, setGhBranch] = useState('main');
+  const [ghToken, setGhToken] = useState('');
+  const [ghEnabled, setGhEnabled] = useState(false);
+  const [ghHasToken, setGhHasToken] = useState(false);
+  const [ghStatus, setGhStatus] = useState('Loading...');
+
+  useEffect(() => {
+    backupApi.getConfig()
+      .then(c => {
+        setGhRepo(c.githubRepo || '');
+        setGhBranch(c.githubBranch || 'main');
+        setGhEnabled(c.enabled);
+        setGhHasToken(c.hasToken);
+        setGhStatus(c.lastStatus || 'Not configured');
+      })
+      .catch(() => setGhStatus('Unavailable'));
+  }, []);
+
+  const handleSaveBackup = async () => {
+    try {
+      const saved = await backupApi.saveConfig({ githubRepo: ghRepo, githubBranch: ghBranch, githubToken: ghToken, enabled: ghEnabled });
+      setGhToken('');
+      setGhHasToken(saved.hasToken);
+      setGhStatus(saved.lastStatus || 'Saved');
+    } catch {
+      setGhStatus('Failed to save config');
+    }
+  };
+
+  const handleBackupNow = async () => {
+    setGhStatus('Running snapshot...');
+    try {
+      const res = await backupApi.backupNow();
+      setGhStatus(res.status);
+    } catch {
+      setGhStatus('Backup failed');
+    }
+  };
+
+  const handleDownloadJson = async () => {
+    try {
+      const raw = await backupApi.exportJson();
+      const blob = new Blob([typeof raw === 'string' ? raw : JSON.stringify(raw, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `aabit_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setGhStatus('Export failed');
+    }
+  };
+
   const handleLogout = async () => {
     setLoggingOut(true);
     try { await api.post('/auth/logout'); } catch {}
@@ -142,6 +198,43 @@ export const Settings: React.FC = () => {
             <p className="text-neutral-600 font-mono text-xs">Vault is locked.</p>
           </div>
         )}
+      </Section>
+
+      {/* ── GitHub 1-Min Rolling 5-Snapshot Backup ───────────────────────────── */}
+      <Section title="GitHub Rolling 5-Snapshot Backup" icon={<Database size={13} />}>
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input
+              value={ghRepo}
+              onChange={e => setGhRepo(e.target.value)}
+              placeholder="owner/private-backup-repo"
+              className="bg-[#121419] border border-[#2C313D] rounded px-3 py-2 text-xs font-mono text-[#ECEFF4]"
+            />
+            <input
+              value={ghBranch}
+              onChange={e => setGhBranch(e.target.value)}
+              placeholder="main"
+              className="bg-[#121419] border border-[#2C313D] rounded px-3 py-2 text-xs font-mono text-[#ECEFF4]"
+            />
+          </div>
+          <input
+            type="password"
+            value={ghToken}
+            onChange={e => setGhToken(e.target.value)}
+            placeholder={ghHasToken ? 'GitHub PAT saved (enter to rotate)' : 'GitHub Fine-Grained PAT (Contents: Read & Write)'}
+            className="w-full bg-[#121419] border border-[#2C313D] rounded px-3 py-2 text-xs font-mono text-[#ECEFF4]"
+          />
+          <label className="flex items-center gap-2 text-neutral-300 cursor-pointer">
+            <input type="checkbox" checked={ghEnabled} onChange={e => setGhEnabled(e.target.checked)} />
+            <span>Enable 1-minute dirty-write watcher (keeps last 5 snapshots, 0 idle commits)</span>
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={handleSaveBackup} className="pd-pusher-orange px-3 py-1.5 text-xs font-mono font-bold uppercase">Save Config</button>
+            <button onClick={handleBackupNow} className="pd-pusher px-3 py-1.5 text-xs font-mono font-bold uppercase">Backup Now</button>
+            <button onClick={handleDownloadJson} className="pd-pusher-mint px-3 py-1.5 text-xs font-mono font-bold uppercase">Download Local JSON</button>
+          </div>
+          <div className="font-mono text-[11px] text-[#8B92A0]">Status: {ghStatus}</div>
+        </div>
       </Section>
 
       {/* ── Session ──────────────────────────────────────────────────────────── */}

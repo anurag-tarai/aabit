@@ -7,6 +7,8 @@ import { SprintDashboard } from './components/sprints/SprintDashboard';
 import { SprintVisualizer } from './components/sprints/SprintVisualizer';
 import { Settings } from './components/common/Setting';
 import { GlobalErrorToast } from './components/common/GlobalErrorToast';
+import { TrackerPage } from './components/tracker/TrackerPage';
+import { RoadmapsPage } from './components/roadmaps/RoadmapsPage';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const sessionToken = localStorage.getItem('aabit_session_token');
@@ -26,7 +28,10 @@ function App() {
             <MainLayout />
           </ProtectedRoute>
         }>
-          <Route index element={<ExperienceDashboard />} />
+          <Route index element={<TrackerPage />} />
+          <Route path="tracker"    element={<TrackerPage />} />
+          <Route path="roadmaps"   element={<RoadmapsPage />} />
+          <Route path="journal"    element={<ExperienceDashboard />} />
           <Route path="sprints"    element={<SprintDashboard />} />
           <Route path="visualizer" element={<SprintVisualizer />} />
           <Route path="settings"   element={<Settings />} />

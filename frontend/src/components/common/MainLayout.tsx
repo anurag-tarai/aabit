@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { Activity, Layers, Settings, Menu, BarChart2 } from 'lucide-react';
+import { Activity, Layers, Settings, Menu, BarChart2, CheckSquare, Compass } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Position { x: number; y: number }
@@ -124,10 +124,12 @@ const FloatingDock = () => {
   const isActive = (path: string) => location.pathname === path;
 
   const navItems = [
-    { path: '/',           icon: Activity,  label: 'Journal'    },
-    { path: '/sprints',    icon: Layers,    label: 'Sprints'    },
-    { path: '/visualizer', icon: BarChart2, label: 'Visualizer' },
-    { path: '/settings',   icon: Settings,  label: 'Settings'   },
+    { path: '/',           icon: CheckSquare, label: 'Tracker'    },
+    { path: '/roadmaps',   icon: Compass,     label: 'Roadmaps'   },
+    { path: '/journal',    icon: Activity,    label: 'Journal'    },
+    { path: '/sprints',    icon: Layers,      label: 'Sprints'    },
+    { path: '/visualizer', icon: BarChart2,   label: 'Visualizer' },
+    { path: '/settings',   icon: Settings,    label: 'Settings'   },
   ];
 
   // Decide whether panel opens left or right based on dock position
@@ -206,9 +208,9 @@ const FloatingDock = () => {
 // ─── Layout ───────────────────────────────────────────────────────────────────
 export const MainLayout = () => {
   return (
-    <div className="min-h-screen bg-os-bg text-os-text font-sans selection:bg-neutral-800 selection:text-white">
+    <div className="min-h-screen bg-[#121419] text-[#ECEFF4] font-sans selection:bg-[#252933] selection:text-white">
       <FloatingDock />
-      <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 md:px-8 py-6 md:py-10">
+      <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 md:px-6 py-4 md:py-6">
         <main className="w-full animate-in fade-in slide-in-from-bottom-2 duration-300">
           <Outlet />
         </main>
