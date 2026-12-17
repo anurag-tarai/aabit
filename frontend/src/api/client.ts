@@ -1,8 +1,8 @@
 import axios from 'axios';
 
 export const api = axios.create({
-  baseURL: 'https://aabit.onrender.com/api/v1',
-  // baseURL: 'http://localhost:8080/api/v1',
+  // baseURL: 'https://aabit.onrender.com/api/v1',
+  baseURL: 'http://localhost:8080/api/v1',
 });
 
 export interface Tag {
@@ -55,6 +55,15 @@ api.interceptors.response.use(
       localStorage.removeItem('aabit_user_profile');
       if (window.location.pathname !== '/auth') {
         window.location.href = '/auth';
+      }
+    } else if (error.response && error.response.status === 423) {
+      window.dispatchEvent(new CustomEvent('aabit-gate-locked'));
+      if (error.response.data?.message) {
+        window.dispatchEvent(
+          new CustomEvent('api-error', {
+            detail: { message: error.response.data.message }
+          })
+        );
       }
     } else if (error.response && error.response.data && error.response.data.message) {
       // Dispatch a custom event to our GlobalErrorToast

@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { Activity, Layers, Settings, Menu, BarChart2, CheckSquare, Compass } from 'lucide-react';
+import { Activity, Settings, Menu, CheckSquare, Compass, ListTodo, Lock } from 'lucide-react';
+import { tasksApi, type TaskGateStatus } from '../../api/v2Api';
+import { showErrorToast } from '../../utils/toast';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Position { x: number; y: number }
@@ -28,7 +30,7 @@ function loadPosition(): Position {
 }
 
 // ─── Floating Dock ────────────────────────────────────────────────────────────
-const FloatingDock = () => {
+const FloatingDock = ({ gate }: { gate: TaskGateStatus | null }) => {
   const [pos, setPos]         = useState<Position>(loadPosition);
   const [expanded, setExpanded] = useState(false);
   const [userName, setUserName] = useState('DEV');
@@ -124,12 +126,11 @@ const FloatingDock = () => {
   const isActive = (path: string) => location.pathname === path;
 
   const navItems = [
-    { path: '/',           icon: CheckSquare, label: 'Tracker'    },
-    { path: '/roadmaps',   icon: Compass,     label: 'Roadmaps'   },
-    { path: '/journal',    icon: Activity,    label: 'Journal'    },
-    { path: '/sprints',    icon: Layers,      label: 'Sprints'    },
-    { path: '/visualizer', icon: BarChart2,   label: 'Visualizer' },
-    { path: '/settings',   icon: Settings,    label: 'Settings'   },
+    { path: '/',         icon: CheckSquare, label: 'Tracker'  },
+    { path: '/tasks',    icon: ListTodo,    label: 'Tasks'    },
+    { path: '/roadmaps', icon: Compass,     label: 'Roadmaps' },
+    { path: '/journal',  icon: Activity,    label: 'Journal'  },
+    { path: '/settings', icon: Settings,    label: 'Settings' },
   ];
 
   // Decide whether panel opens left or right based on dock position
@@ -165,20 +166,38 @@ const FloatingDock = () => {
 
           {/* Nav items */}
           <div className="px-2">
-            {navItems.map(({ path, icon: Icon, label }) => (
-              <button
-                key={path}
-                onClick={() => { navigate(path); setExpanded(false); }}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors mb-0.5 ${
-                  isActive(path)
-                    ? 'bg-neutral-800 text-white font-semibold'
-                    : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
-                }`}
-              >
-                <Icon size={13} className="flex-shrink-0" />
-                <span className="truncate">{label}</span>
-              </button>
-            ))}
+            {navItems.map(({ path, icon: Icon, label }) => {
+              const isLockedItem = Boolean(gate?.locked && path !== '/tasks');
+              return (
+                <button
+                  key={path}
+                  onClick={() => {
+                    if (isLockedItem) {
+                      showErrorToast(gate?.message || 'Aabit is locked until gate tasks are cleared.');
+                      navigate('/tasks');
+                      setExpanded(false);
+                      return;
+                    }
+                    navigate(path);
+                    setExpanded(false);
+                  }}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors mb-0.5 ${
+                    isLockedItem
+                      ? 'text-neutral-600 cursor-not-allowed opacity-60'
+                      : isActive(path)
+                      ? 'bg-neutral-800 text-white font-semibold'
+                      : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                  }`}
+                >
+                  {isLockedItem ? (
+                    <Lock size={13} className="flex-shrink-0 text-[#FF6B47]" />
+                  ) : (
+                    <Icon size={13} className="flex-shrink-0" />
+                  )}
+                  <span className="truncate">{label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -207,12 +226,60 @@ const FloatingDock = () => {
 
 // ─── Layout ───────────────────────────────────────────────────────────────────
 export const MainLayout = () => {
+  const [gate, setGate] = useState<TaskGateStatus | null>(null);
+  const [gateReady, setGateReady] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    let active = true;
+    const checkGate = () => {
+      tasksApi.getGateStatus()
+        .then((g) => {
+          if (!active) return;
+          setGate(g);
+          setGateReady(true);
+          if (g.locked && location.pathname !== '/tasks') {
+            navigate('/tasks', { replace: true });
+          }
+        })
+        .catch(() => {
+          if (active) setGateReady(true);
+        });
+    };
+    checkGate();
+
+    const onGateUpdate = (e: Event) => {
+      const custom = e as CustomEvent<TaskGateStatus>;
+      if (custom.detail) setGate(custom.detail);
+    };
+    const onGateLocked = () => checkGate();
+    window.addEventListener('aabit-gate-updated', onGateUpdate);
+    window.addEventListener('aabit-gate-locked', onGateLocked);
+    const interval = setInterval(checkGate, 30000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+      window.removeEventListener('aabit-gate-updated', onGateUpdate);
+      window.removeEventListener('aabit-gate-locked', onGateLocked);
+    };
+  }, [location.pathname, navigate]);
+
+  const shouldHoldOutlet = !gateReady && location.pathname !== '/tasks';
+  const blockedByGate = Boolean(gate?.locked && location.pathname !== '/tasks');
+
   return (
     <div className="min-h-screen bg-[#121419] text-[#ECEFF4] font-sans selection:bg-[#252933] selection:text-white">
-      <FloatingDock />
+      <FloatingDock gate={gate} />
       <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 md:px-6 py-4 md:py-6">
         <main className="w-full animate-in fade-in slide-in-from-bottom-2 duration-300">
-          <Outlet />
+          {shouldHoldOutlet || blockedByGate ? (
+            <div className="pd-pod p-6 text-center font-mono text-xs text-[#8B92A0]">
+              Checking task gate status...
+            </div>
+          ) : (
+            <Outlet />
+          )}
         </main>
       </div>
     </div>

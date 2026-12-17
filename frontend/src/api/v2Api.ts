@@ -121,3 +121,85 @@ export const backupApi = {
   backupNow: () => api.post<{ status: string }>('/backups/now').then(r => r.data),
   exportJson: () => api.get<string>('/backups/export', { responseType: 'text' }).then(r => r.data),
 };
+
+// ─── Tasks Module ─────────────────────────────────────────────────────────────
+export type TaskPriority = 'HIGH' | 'MEDIUM' | 'LOW';
+export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE';
+export type TaskGateType = 'NONE' | 'HIGH_OVERDUE' | 'MEDIUM_DEBT' | 'LOW_DEBT';
+
+export interface TaskCategory {
+  id: string;
+  name: string;
+  color: string;
+  totalTasks: number;
+  doneTasks: number;
+}
+
+export interface TaskItem {
+  id: string;
+  categoryId: string;
+  categoryName: string;
+  categoryColor: string;
+  title: string;
+  priority: TaskPriority;
+  deadline: string;
+  estimatedMinutes: number;
+  status: TaskStatus;
+  spentSeconds: number;
+  extraSeconds: number;
+  activeSessionStart: string | null;
+  isPaused: boolean;
+  pauseStartedAt: string | null;
+  pauseReason: string | null;
+  note: string;
+  completedAt: string | null;
+  completedLate: boolean;
+  createdAt: string;
+  overdue: boolean;
+  allowedUnderGate: boolean;
+}
+
+export interface TaskGateStatus {
+  locked: boolean;
+  gateType: TaskGateType;
+  overdueHighCount: number;
+  openHighCount: number;
+  pendingMediumCount: number;
+  mediumThreshold: number;
+  pendingLowCount: number;
+  lowThreshold: number;
+  requiredCompletions: number;
+  completedInGate: number;
+  message: string;
+}
+
+export interface TasksDashboardResponse {
+  categories: TaskCategory[];
+  tasks: TaskItem[];
+  gate: TaskGateStatus;
+  serverNow: string;
+}
+
+export const tasksApi = {
+  getDashboard: () => api.get<TasksDashboardResponse>('/tasks').then(r => r.data),
+  getGateStatus: () => api.get<TaskGateStatus>('/tasks/gate').then(r => r.data),
+  createCategory: (payload: { name: string; color?: string }) =>
+    api.post<TaskCategory>('/tasks/categories', payload).then(r => r.data),
+  deleteCategory: (categoryId: string) =>
+    api.delete<void>(`/tasks/categories/${categoryId}`).then(r => r.data),
+  createTask: (payload: {
+    categoryId: string;
+    title: string;
+    priority: TaskPriority;
+    deadline: string;
+    estimatedMinutes: number;
+  }) => api.post<TaskItem>('/tasks', payload).then(r => r.data),
+  startTask: (taskId: string) => api.post<TaskItem>(`/tasks/${taskId}/start`).then(r => r.data),
+  pauseTask: (taskId: string, reason?: string) =>
+    api.post<TaskItem>(`/tasks/${taskId}/pause`, { reason }).then(r => r.data),
+  resumeTask: (taskId: string) => api.post<TaskItem>(`/tasks/${taskId}/resume`).then(r => r.data),
+  parkTask: (taskId: string) => api.post<TaskItem>(`/tasks/${taskId}/park`).then(r => r.data),
+  completeTask: (taskId: string, note?: string) =>
+    api.post<TaskItem>(`/tasks/${taskId}/complete`, { note }).then(r => r.data),
+  deleteTask: (taskId: string) => api.delete<void>(`/tasks/${taskId}`).then(r => r.data),
+};

@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Aabit — Tasks Module (Deadline Gates + Timer) Design Preview</title>
+<script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+<style>
+  body { font-family: ui-sans-serif, system-ui, sans-serif; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .pod { background:#1B1E25; border:1px solid #2A2F3A; box-shadow:0 6px 20px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.05); }
+  .well { background:#121419; border:1px solid #242933; box-shadow: inset 0 1px 3px rgba(0,0,0,.38); }
+  .btn { background:#22262F; border:1px solid #323744; color:#ECEFF4; transition:.12s; }
+  .btn:hover { background:#282D38; border-color:#464D5E; }
+  .btn:disabled { opacity:.35; cursor:not-allowed; }
+  .btn-orange { background:#FF471A; border:1px solid #FF5C33; color:#fff; } .btn-orange:hover{background:#F04016}
+  .btn-mint { background:rgba(74,222,128,.1); border:1px solid rgba(74,222,128,.5); color:#4ADE80; } .btn-mint:hover{background:rgba(74,222,128,.18)}
+  .tab { color:#8B92A0; border:1px solid transparent; }
+  .tab:hover{color:#ECEFF4}
+  .tab.on { background:#252933; color:#fff; border-color:#3B4252; box-shadow: inset 0 -2px 0 #FF471A; }
+  .tab.locked { opacity:.4; cursor:not-allowed; }
+  /* priority palette */
+  .p-H { --c:#FF471A; } .p-M { --c:#FACC15; } .p-L { --c:#94A3B8; }
+  .stripe { background: var(--c); }
+  .chip-H { background:rgba(255,71,26,.14); border:1px solid rgba(255,71,26,.5); color:#FF6B47; }
+  .chip-M { background:rgba(250,204,21,.12); border:1px solid rgba(250,204,21,.45); color:#FACC15; }
+  .chip-L { background:rgba(148,163,184,.12); border:1px solid rgba(148,163,184,.35); color:#94A3B8; }
+  /* ticket-style task row: notch cut-outs */
+  .ticket { position:relative; background:#1B1E25; border:1px solid #2A2F3A; }
+  .ticket::before,.ticket::after { content:""; position:absolute; right:112px; width:12px; height:12px; background:#121419; border:1px solid #2A2F3A; border-radius:50%; }
+  .ticket::before { top:-7px; border-top-color:#121419; border-left-color:#121419; transform:rotate(45deg); }
+  .ticket::after  { bottom:-7px; border-bottom-color:#121419; border-right-color:#121419; transform:rotate(45deg); }
+  .ticket.dim { opacity:.38; filter:grayscale(.6); }
+  .ticket.hot { border-color:rgba(255,71,26,.65); box-shadow:0 0 0 1px rgba(255,71,26,.25), 0 0 24px rgba(255,71,26,.12); }
+  .ticket.glow { border-color:rgba(250,204,21,.55); box-shadow:0 0 22px rgba(250,204,21,.08); }
+  .hatch { background-image: repeating-linear-gradient(135deg, rgba(255,71,26,.10) 0 8px, transparent 8px 16px); }
+  @keyframes pulseRed { 0%,100%{box-shadow:0 0 0 0 rgba(255,71,26,.45)} 50%{box-shadow:0 0 0 8px rgba(255,71,26,0)} }
+  .pulse { animation:pulseRed 1.8s infinite; }
+  @keyframes pop { from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:none} }
+  .pop { animation:pop .22s ease; }
+  .meter-seg { height:8px; border-radius:2px; background:#2A2F3A; }
+</style>
+</head>
+<body class="bg-[#121419] text-[#ECEFF4] min-h-screen antialiased">
+
+<!-- Simulated Aabit app shell (the dock tabs just show lock behaviour) -->
+<header class="sticky top-0 z-30 bg-[#14171E]/95 backdrop-blur border-b border-[#262B35]">
+  <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <span class="px-2.5 py-1 rounded bg-[#121419] border border-[#2E3440] mono font-extrabold text-xs tracking-widest">AABIT</span>
+      <div id="dock" class="flex gap-1 bg-[#111318] p-1 rounded-md border border-[#252A34]"></div>
+      <span class="hidden md:inline text-[10px] mono text-[#5B6272]">Sprints &amp; Visualizer: hidden from dock (routes kept)</span>
+    </div>
+    <div class="flex items-center gap-2 text-[11px] mono">
+      <span class="text-[#8B92A0]">DEMO</span>
+      <select id="scenario" onchange="loadScenario(this.value)" class="bg-[#121419] border border-[#2C313D] rounded px-2 py-1 text-xs">
+        <option value="normal">Normal day</option>
+        <option value="med">Medium debt (6 pending)</option>
+        <option value="low">Low debt (11 pending)</option>
+        <option value="high">High overdue → LOCK</option>
+      </select>
+      <select id="speed" onchange="SPEED=+this.value" class="bg-[#121419] border border-[#2C313D] rounded px-2 py-1 text-xs">
+        <option value="1">Timer 1×</option><option value="30" selected>Timer 30× (demo)</option><option value="120">Timer 120×</option>
+      </select>
+    </div>
+  </div>
+</header>
+
+<main id="app" class="max-w-7xl mx-auto px-4 py-5"></main>
+
+<!-- Add task modal -->
+<div id="add-modal" class="hidden fixed inset-0 z-40 bg-black/75 flex items-center justify-center p-4">
+  <div class="pod rounded-lg w-full max-w-lg p-5 space-y-3">
+    <div class="flex justify-between items-center">
+      <div class="mono text-xs font-bold uppercase tracking-wider text-[#FF471A]">New Task</div>
+      <button onclick="closeAdd()" class="btn px-2.5 py-1 rounded text-xs mono">Close</button>
+    </div>
+    <div>
+      <label class="block text-[11px] mono text-[#8B92A0] mb-1">TITLE</label>
+      <input id="a-title" class="w-full well rounded px-3 py-2 text-sm" placeholder="e.g. Learn Saga orchestration basics" />
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="block text-[11px] mono text-[#8B92A0] mb-1">CATEGORY</label>
+        <select id="a-cat" class="w-full well rounded px-3 py-2 text-sm"></select>
+      </div>
+      <div>
+        <label class="block text-[11px] mono text-[#8B92A0] mb-1">ESTIMATE (MIN)</label>
+        <input id="a-est" type="number" min="1" value="45" class="w-full well rounded px-3 py-2 text-sm" />
+      </div>
+    </div>
+    <div>
+      <label class="block text-[11px] mono text-[#8B92A0] mb-1">PRIORITY</label>
+      <div class="flex gap-2" id="a-pri"></div>
+    </div>
+    <div>
+      <label class="block text-[11px] mono text-[#8B92A0] mb-1">DEADLINE</label>
+      <input id="a-due" type="datetime-local" class="w-full well rounded px-3 py-2 text-sm" />
+      <div class="flex gap-1.5 mt-1.5 text-[10px] mono">
+        <button class="btn px-2 py-0.5 rounded" onclick="quickDue(2)">+2h</button>
+        <button class="btn px-2 py-0.5 rounded" onclick="quickDue(24)">Tomorrow</button>
+        <button class="btn px-2 py-0.5 rounded" onclick="quickDue(72)">+3d</button>
+        <button class="btn px-2 py-0.5 rounded" onclick="quickDue(168)">+1w</button>
+      </div>
+    </div>
+    <div id="a-warn" class="text-[11px] text-[#FACC15] hidden"></div>
+    <div class="flex justify-end pt-1"><button onclick="saveTask()" class="btn-orange px-4 py-1.5 rounded text-xs mono font-bold uppercase">Add Task</button></div>
+  </div>
+</div>
+
+<!-- Category modal -->
+<div id="cat-modal" class="hidden fixed inset-0 z-40 bg-black/75 flex items-center justify-center p-4">
+  <div class="pod rounded-lg w-full max-w-sm p-5 space-y-3">
+    <div class="flex justify-between items-center">
+      <div class="mono text-xs font-bold uppercase tracking-wider text-[#4ADE80]">New Category</div>
+      <button onclick="closeCat()" class="btn px-2.5 py-1 rounded text-xs mono">Close</button>
+    </div>
+    <input id="c-name" class="w-full well rounded px-3 py-2 text-sm" placeholder="e.g. Interview Prep" />
+    <div class="flex gap-2" id="c-colors"></div>
+    <div class="flex justify-end"><button onclick="saveCat()" class="btn-orange px-4 py-1.5 rounded text-xs mono font-bold uppercase">Create</button></div>
+  </div>
+</div>
+
+<!-- Submit summary modal -->
+<div id="done-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+  <div class="pod rounded-lg w-full max-w-md p-5 space-y-4 pop" id="done-body"></div>
+</div>
+
+<div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] pod rounded px-4 py-2 text-xs mono"></div>
+
+<script>
+const H = 3600e3, M = 60e3;
+let SPEED = 30;
+const COLORS = ['#4ADE80','#60A5FA','#C084FC','#F472B6','#FB923C','#2DD4BF'];
+const PRI = { H:{label:'HIGH'}, M:{label:'MEDIUM'}, L:{label:'LOW'} };
+const TH = { M:5, L:10 }; // trigger when pending > threshold
+const NEED = 2;           // completions required to clear
+
+let S = { cats:[], tasks:[], cat:'all', tab:'queue', cleared:{M:false,L:false}, quota:{M:0,L:0}, run:null, nid:1 };
+let newPri = 'M', newColor = COLORS[0];
+
+/* ---------- seed scenarios ---------- */
+function mk(title, cat, pri, dueH, est){ return { id:S.nid++, title, cat, pri, due:Date.now()+dueH*H, est, status:'todo', created:Date.now() }; }
+function loadScenario(k){
+  S = { cats:[
+      {id:'eng',name:'Engineering',color:COLORS[0]},
+      {id:'int',name:'Interview Prep',color:COLORS[1]},
+      {id:'home',name:'Life Admin',color:COLORS[4]}],
+    tasks:[], cat:'all', tab:'queue', cleared:{M:false,L:false}, quota:{M:0,L:0}, run:null, nid:1, log:[] };
+  const t = S.tasks;
+  t.push(mk('Learn Reflection API basics','eng','H',6,60));
+  t.push(mk('Saga pattern – choreography vs orchestration','eng','M',30,45));
+  t.push(mk('Solve 3 sliding-window problems','int','M',20,40));
+  t.push(mk('Renew broadband plan','home','L',96,10));
+  t.push(mk('Refactor tracker service tests','eng','M',52,90));
+  if(k==='med'){
+    t.push(mk('Read Spring Events chapter','eng','M',70,30));
+    t.push(mk('Mock HLD: URL shortener','int','M',100,60));
+  }
+  if(k==='low'){
+    for(let i=1;i<=7;i++) t.push(mk(['Clean desk','Backup phone','Sort receipts','Update LinkedIn','Cancel old sub','Rename photos','Water plants'][i-1],'home','L',120+i*8,10+i*3));
+  }
+  if(k==='high'){
+    t.push(mk('Submit ticket estimate to lead','eng','H',-5,30));
+    t.push(mk('Fix N+1 in roadmap query','eng','H',-1.2,75));
+  }
+  document.getElementById('scenario').value = k;
+  render(); renderModalBits();
+}
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const pending = () => S.tasks.filter(t=>t.status!=='done');
+const fmtMin = s => { s=Math.max(0,Math.round(s)); const m=Math.floor(s/60), r=s%60; return (m<60) ? `${m}:${String(r).padStart(2,'0')}` : `${Math.floor(m/60)}h ${String(m%60).padStart(2,'0')}m`; };
+const fmtDur = ms => { const a=Math.abs(ms), h=Math.floor(a/H), m=Math.floor((a%H)/M); if(h>=48) return Math.round(h/24)+'d'; return h>0 ? `${h}h ${m}m` : `${m}m`; };
+const cat = id => S.cats.find(c=>c.id===id) || {name:'—',color:'#777'};
+const isOver = t => t.status!=='done' && t.due < Date.now();
+function toast(m){ const e=$('toast'); e.textContent=m; e.classList.remove('hidden'); clearTimeout(toast.t); toast.t=setTimeout(()=>e.classList.add('hidden'),2600); }
+
+/* ---------- gate engine ---------- */
+function gate(){
+  const oh = pending().filter(t=>t.pri==='H' && isOver(t));
+  if(oh.length) return { type:'H', tasks:oh };
+  const pm = pending().filter(t=>t.pri==='M').length;
+  if(pm > TH.M && !S.cleared.M) return { type:'M', done:S.quota.M, pend:pm };
+  const pl = pending().filter(t=>t.pri==='L').length;
+  if(pl > TH.L && !S.cleared.L) return { type:'L', done:S.quota.L, pend:pl };
+  return null;
+}
+function canStart(t, g){
+  if(t.status==='done') return false;
+  if(!g) return true;
+  if(g.type==='H') return t.pri==='H' && isOver(t);
+  return t.pri===g.type;
+}
+
+/* ---------- render ---------- */
+function render(){
+  const g = gate();
+  renderDock(g);
+  const list = S.tasks.filter(t => S.cat==='all' || t.cat===S.cat);
+  const open = list.filter(t=>t.status!=='done').sort((a,b)=>{
+    const ao=isOver(a), bo=isOver(b); if(ao!==bo) return ao?-1:1;
+    const rank={H:0,M:1,L:2}; if(rank[a.pri]!==rank[b.pri]) return rank[a.pri]-rank[b.pri];
+    return a.due-b.due;
+  });
+  const done = list.filter(t=>t.status==='done').sort((a,b)=>b.doneAt-a.doneAt);
+
+  $('app').innerHTML = `
+    ${gateBanner(g)}
+    <div class="grid grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)_320px] gap-4 items-start">
+      <aside class="space-y-4 lg:sticky lg:top-20">
+        ${debtPanel(g)}
+        ${catPanel()}
+      </aside>
+      <section class="space-y-3 min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex gap-1 bg-[#111318] p-1 rounded-md border border-[#252A34]">
+            <button onclick="S.tab='queue';render()" class="tab ${S.tab==='queue'?'on':''} px-3 py-1.5 rounded text-xs mono font-bold uppercase">Queue · ${open.length}</button>
+            <button onclick="S.tab='log';render()" class="tab ${S.tab==='log'?'on':''} px-3 py-1.5 rounded text-xs mono font-bold uppercase">Done log · ${done.length}</button>
+          </div>
+          <button onclick="openAdd()" class="btn-orange px-3.5 py-1.5 rounded text-xs mono font-bold uppercase">+ New task</button>
+        </div>
+        ${S.tab==='queue' ? queueHtml(open,g) : logHtml(done)}
+      </section>
+      <aside class="lg:sticky lg:top-20" id="runner"></aside>
+    </div>`;
+  renderRunner();
+}
+
+function renderDock(g){
+  const tabs = [['Tracker'],['Tasks'],['Roadmaps'],['Journal'],['Settings']];
+  $('dock').innerHTML = tabs.map(([n])=>{
+    const on = n==='Tasks';
+    const lock = g && !on;
+    return `<button onclick="${lock?`toast('🔒 Locked — clear the gate in Tasks first')`:`${on?'':`toast('${n} (not part of this preview)')`}`}" class="tab ${on?'on':''} ${lock?'locked':''} px-3 py-1.5 rounded text-xs mono font-bold uppercase">${lock?'🔒 ':''}${n}</button>`;
+  }).join('');
+}
+
+function gateBanner(g){
+  if(!g) return `<div class="mb-4 pod rounded-lg px-4 py-2.5 flex items-center gap-3 text-xs">
+      <span class="w-2 h-2 rounded-full bg-[#4ADE80]"></span>
+      <span class="mono text-[#4ADE80] font-bold">ALL CLEAR</span>
+      <span class="text-[#8B92A0]">No overdue high tasks · Medium ≤ ${TH.M} · Low ≤ ${TH.L}. Aabit is fully unlocked.</span></div>`;
+  if(g.type==='H') return `<div class="mb-4 rounded-lg border border-[#FF471A]/60 hatch bg-[#1B1E25] px-4 py-3 flex flex-wrap items-center gap-3 pulse">
+      <div class="text-xl">🔒</div>
+      <div class="flex-1 min-w-[220px]">
+        <div class="mono text-xs font-extrabold tracking-widest text-[#FF6B47]">AABIT LOCKED · ${g.tasks.length} HIGH TASK${g.tasks.length>1?'S':''} PAST DEADLINE</div>
+        <div class="text-xs text-[#C4C9D4] mt-0.5">Tracker, Roadmaps, Journal &amp; Settings are locked. Finish every overdue high-priority task to unlock.</div>
+      </div>
+      <div class="mono text-xs text-[#FF6B47] font-bold">${g.tasks.length} left</div></div>`;
+  const nm = g.type==='M'?'MEDIUM':'LOW', col = g.type==='M'?'#FACC15':'#94A3B8';
+  return `<div class="mb-4 rounded-lg border bg-[#1B1E25] px-4 py-3 flex flex-wrap items-center gap-3" style="border-color:${col}88">
+      <div class="text-xl">⛓</div>
+      <div class="flex-1 min-w-[220px]">
+        <div class="mono text-xs font-extrabold tracking-widest" style="color:${col}">${nm} DEBT · ${g.pend} PENDING (limit ${TH[g.type]})</div>
+        <div class="text-xs text-[#C4C9D4] mt-0.5">Complete <b>${NEED}</b> ${nm.toLowerCase()} tasks to unlock the rest of Aabit.</div>
+      </div>
+      <div class="flex gap-1.5">${[0,1].map(i=>`<span class="w-7 h-2 rounded-sm" style="background:${i<g.done?col:'#2A2F3A'}"></span>`).join('')}</div>
+      <div class="mono text-xs font-bold" style="color:${col}">${g.done}/${NEED}</div></div>`;
+}
+
+function debtPanel(g){
+  const oh = pending().filter(t=>t.pri==='H'&&isOver(t)).length;
+  const hp = pending().filter(t=>t.pri==='H').length;
+  const pm = pending().filter(t=>t.pri==='M').length;
+  const pl = pending().filter(t=>t.pri==='L').length;
+  const bar = (n,lim,col)=>`<div class="flex gap-[3px] mt-1.5">${Array.from({length:lim+1}).map((_,i)=>`<span class="meter-seg flex-1" style="${i<n?`background:${n>lim?'#FF471A':col}`:''}"></span>`).join('')}</div>`;
+  return `<div class="pod rounded-lg p-3.5 space-y-3">
+    <div class="mono text-[10px] font-bold tracking-widest text-[#8B92A0]">GATE METERS</div>
+    <div>
+      <div class="flex justify-between text-xs"><span class="chip-H px-1.5 rounded mono text-[10px] font-bold">HIGH</span><span class="mono ${oh?'text-[#FF6B47] font-bold':'text-[#8B92A0]'}">${oh} overdue / ${hp} open</span></div>
+      <div class="text-[10px] text-[#5B6272] mt-1">Any overdue → full lock</div>
+    </div>
+    <div>
+      <div class="flex justify-between text-xs"><span class="chip-M px-1.5 rounded mono text-[10px] font-bold">MED</span><span class="mono ${pm>TH.M?'text-[#FF6B47] font-bold':'text-[#8B92A0]'}">${pm} / ${TH.M}</span></div>
+      ${bar(Math.min(pm,TH.M+1),TH.M,'#FACC15')}
+      <div class="text-[10px] text-[#5B6272] mt-1">Over ${TH.M} → finish ${NEED}</div>
+    </div>
+    <div>
+      <div class="flex justify-between text-xs"><span class="chip-L px-1.5 rounded mono text-[10px] font-bold">LOW</span><span class="mono ${pl>TH.L?'text-[#FF6B47] font-bold':'text-[#8B92A0]'}">${pl} / ${TH.L}</span></div>
+      <div class="flex gap-[2px] mt-1.5">${Array.from({length:TH.L+1}).map((_,i)=>`<span class="meter-seg flex-1" style="${i<Math.min(pl,TH.L+1)?`background:${pl>TH.L?'#FF471A':'#94A3B8'}`:''}"></span>`).join('')}</div>
+      <div class="text-[10px] text-[#5B6272] mt-1">Over ${TH.L} → finish ${NEED}</div>
+    </div>
+  </div>`;
+}
+
+function catPanel(){
+  const row = (id,name,color,cnt,tot)=>`
+    <button onclick="S.cat='${id}';render()" class="w-full text-left px-2.5 py-2 rounded border ${S.cat===id?'bg-[#252933] border-[#3B4252]':'border-transparent hover:bg-[#1F232C]'}">
+      <div class="flex items-center justify-between text-xs"><span class="flex items-center gap-2 truncate"><span class="w-2 h-2 rounded-sm" style="background:${color}"></span>${name}</span><span class="mono text-[10px] text-[#8B92A0]">${tot-cnt}/${tot}</span></div>
+      <div class="h-[3px] rounded bg-[#2A2F3A] mt-1.5 overflow-hidden"><div class="h-full" style="width:${tot?((tot-cnt)/tot*100):0}%;background:${color}"></div></div>
+    </button>`;
+  const rows = S.cats.map(c=>{ const all=S.tasks.filter(t=>t.cat===c.id); return row(c.id,c.name,c.color,all.filter(t=>t.status!=='done').length,all.length); }).join('');
+  const openAll = pending().length;
+  return `<div class="pod rounded-lg p-3 space-y-1">
+    <div class="flex justify-between items-center px-1 pb-1"><div class="mono text-[10px] font-bold tracking-widest text-[#8B92A0]">CATEGORIES</div>
+      <button onclick="openCat()" class="btn px-2 py-0.5 rounded text-[10px] mono">+ New</button></div>
+    ${row('all','All tasks','#ECEFF4',openAll,S.tasks.length)}
+    ${rows}
+  </div>`;
+}
+
+function queueHtml(open,g){
+  if(!open.length) return `<div class="pod rounded-lg p-10 text-center text-sm text-[#8B92A0]">Nothing pending here. Add a task or pick another category.</div>`;
+  let html='', last='';
+  open.forEach(t=>{
+    const grp = isOver(t) ? 'Overdue' : (t.due-Date.now()<24*H ? 'Due within 24h' : 'Upcoming');
+    if(grp!==last){ html+=`<div class="mono text-[10px] font-bold tracking-widest ${grp==='Overdue'?'text-[#FF6B47]':'text-[#8B92A0]'} pt-1">${grp.toUpperCase()}</div>`; last=grp; }
+    html += ticket(t,g);
+  });
+  return html;
+}
+
+function ticket(t,g){
+  const over = isOver(t), c = cat(t.cat), ok = canStart(t,g), running = S.run && S.run.id===t.id;
+  const left = t.due-Date.now();
+  const due = over ? `<span class="text-[#FF6B47] font-bold">overdue ${fmtDur(left)}</span>` : `<span class="text-[#8B92A0]">due in ${fmtDur(left)}</span>`;
+  const mustDo = g && ok;
+  return `<div class="ticket p-${t.pri} rounded-lg flex items-stretch overflow-hidden ${g&&!ok?'dim':''} ${over&&t.pri==='H'?'hot':(mustDo?'glow':'')}">
+    <div class="stripe w-1.5"></div>
+    <div class="flex-1 min-w-0 px-3.5 py-3">
+      <div class="flex items-center gap-2 mb-1">
+        <span class="chip-${t.pri} px-1.5 rounded mono text-[10px] font-bold">${PRI[t.pri].label}</span>
+        <span class="flex items-center gap-1.5 text-[10px] mono text-[#8B92A0]"><span class="w-1.5 h-1.5 rounded-sm" style="background:${c.color}"></span>${c.name}</span>
+        ${mustDo?`<span class="text-[10px] mono font-bold text-[#FACC15]">◆ COUNTS TOWARD UNLOCK</span>`:''}
+      </div>
+      <div class="text-sm font-semibold truncate">${t.title}</div>
+      <div class="flex flex-wrap gap-x-4 gap-y-0.5 mt-1 text-[11px] mono">
+        ${due}
+        <span class="text-[#8B92A0]">⏱ est ${t.est}m</span>
+        ${t.spent?`<span class="text-[#60A5FA]">focused ${fmtMin(t.spent)}</span>`:''}
+      </div>
+    </div>
+    <div class="w-[112px] border-l border-dashed border-[#323744] flex flex-col items-center justify-center gap-1.5 p-2">
+      ${running ? `<span class="mono text-[10px] text-[#4ADE80] font-bold">● RUNNING</span>`
+        : `<button ${ok?'':'disabled'} onclick="startTask(${t.id})" class="btn-mint px-3 py-1.5 rounded text-[11px] mono font-bold uppercase w-full disabled:opacity-40">▶ Start</button>`}
+      <button onclick="delTask(${t.id})" class="text-[10px] mono text-[#5B6272] hover:text-[#FF6B47]">delete</button>
+    </div>
+  </div>`;
+}
+
+function logHtml(done){
+  if(!done.length) return `<div class="pod rounded-lg p-10 text-center text-sm text-[#8B92A0]">No completed tasks yet.</div>`;
+  const tot = done.reduce((a,t)=>a+t.spent,0), ex = done.reduce((a,t)=>a+t.extra,0);
+  return `<div class="grid grid-cols-3 gap-3">
+      ${[['Completed',done.length,'#4ADE80'],['Focus time',fmtMin(tot),'#60A5FA'],['Extra time',fmtMin(ex),'#FB923C']].map(([l,v,c])=>`<div class="pod rounded-lg p-3"><div class="mono text-[10px] text-[#8B92A0]">${l.toUpperCase()}</div><div class="mono text-xl font-bold" style="color:${c}">${v}</div></div>`).join('')}
+    </div>` + done.map(t=>{
+      const diff = t.spent - t.est*60, c=cat(t.cat);
+      return `<div class="pod rounded-lg px-4 py-3 flex items-center gap-3 p-${t.pri}">
+        <span class="stripe w-1 self-stretch rounded"></span>
+        <div class="flex-1 min-w-0"><div class="text-sm font-semibold truncate line-through decoration-[#5B6272]">${t.title}</div>
+          <div class="text-[11px] mono text-[#8B92A0] mt-0.5 flex gap-3 flex-wrap"><span>${c.name}</span><span>est ${t.est}m</span><span class="text-[#60A5FA]">focus ${fmtMin(t.spent)}</span><span class="text-[#FB923C]">extra ${fmtMin(t.extra)}</span></div></div>
+        <div class="mono text-xs font-bold ${diff>0?'text-[#FF6B47]':'text-[#4ADE80]'}">${diff>0?'+':'−'}${fmtMin(Math.abs(diff))}</div>
+        <span class="mono text-[10px] ${t.late?'text-[#FF6B47]':'text-[#4ADE80]'}">${t.late?'LATE':'ON TIME'}</span>
+      </div>`; }).join('');
+}
+
+/* ---------- runner (timer) ---------- */
+function startTask(id){
+  const g=gate(), t=S.tasks.find(x=>x.id===id);
+  if(!canStart(t,g)) return toast('Not allowed while the gate is active');
+  if(S.run && S.run.id!==id) return toast('Finish or park the running task first');
+  S.run = { id, paused:false, extra:0, pauses:0, reason:'' };
+  t.status='run'; t.spent=t.spent||0; t.extra=t.extra||0;
+  render();
+}
+function togglePause(){ if(!S.run) return; S.run.paused=!S.run.paused; if(S.run.paused) S.run.pauses++; renderRunner(); }
+function setReason(r){ S.run.reason=r; renderRunner(); }
+function parkTask(){ const t=S.tasks.find(x=>x.id===S.run.id); t.status='todo'; t.extra=(t.extra||0); S.run=null; render(); toast('Parked — time so far is kept'); }
+
+function tick(){
+  if(!S.run) return;
+  const t=S.tasks.find(x=>x.id===S.run.id);
+  const d = SPEED;
+  if(S.run.paused){ S.run.extra += d; t.extra += d; } else { t.spent += d; }
+  renderRunner();
+}
+setInterval(tick,1000);
+setInterval(()=>{ if(!document.querySelector('.modal-open')) render(); },20000);
+
+function renderRunner(){
+  const el=$('runner'); if(!el) return;
+  if(!S.run){
+    el.innerHTML = `<div class="pod rounded-lg p-5 text-center space-y-2">
+      <div class="mono text-[10px] font-bold tracking-widest text-[#8B92A0]">FOCUS TIMER</div>
+      <div class="mx-auto w-28 h-28 rounded-full well flex items-center justify-center mono text-2xl text-[#3B4252]">0:00</div>
+      <div class="text-xs text-[#8B92A0]">Press ▶ Start on a task. Estimate runs as the ring; overtime and pauses are tracked separately.</div></div>`;
+    return;
+  }
+  const t=S.tasks.find(x=>x.id===S.run.id), est=t.est*60, p=Math.min(t.spent/est,1), ot=Math.max(0,t.spent-est), otp=Math.min(ot/est,1);
+  const C=2*Math.PI*54, over = t.spent>est;
+  el.innerHTML = `<div class="pod rounded-lg p-4 space-y-3 ${S.run.paused?'':'pulse'}" style="${S.run.paused?'':'animation-duration:3s'}">
+    <div class="flex justify-between items-center">
+      <div class="mono text-[10px] font-bold tracking-widest ${S.run.paused?'text-[#FB923C]':'text-[#4ADE80]'}">${S.run.paused?'⏸ PAUSED — EXTRA TIME':'● FOCUSING'}</div>
+      <span class="chip-${t.pri} px-1.5 rounded mono text-[10px] font-bold">${PRI[t.pri].label}</span></div>
+    <div class="text-sm font-semibold leading-snug">${t.title}</div>
+    <div class="relative mx-auto w-40 h-40">
+      <svg viewBox="0 0 128 128" class="w-full h-full -rotate-90">
+        <circle cx="64" cy="64" r="54" fill="none" stroke="#242933" stroke-width="10"/>
+        <circle cx="64" cy="64" r="54" fill="none" stroke="#4ADE80" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}"/>
+        <circle cx="64" cy="64" r="43" fill="none" stroke="#FF471A" stroke-width="6" stroke-linecap="round" stroke-dasharray="${2*Math.PI*43}" stroke-dashoffset="${2*Math.PI*43*(1-otp)}"/>
+      </svg>
+      <div class="absolute inset-0 flex flex-col items-center justify-center">
+        <div class="mono text-3xl font-bold ${over?'text-[#FF6B47]':''}">${fmtMin(t.spent)}</div>
+        <div class="mono text-[10px] text-[#8B92A0]">of ${t.est}m est</div>
+      </div></div>
+    <div class="grid grid-cols-3 gap-2 text-center">
+      <div class="well rounded p-2"><div class="mono text-[9px] text-[#8B92A0]">REMAINING</div><div class="mono text-xs font-bold text-[#4ADE80]">${over?'—':fmtMin(est-t.spent)}</div></div>
+      <div class="well rounded p-2"><div class="mono text-[9px] text-[#8B92A0]">OVERTIME</div><div class="mono text-xs font-bold ${ot?'text-[#FF6B47]':'text-[#5B6272]'}">${fmtMin(ot)}</div></div>
+      <div class="well rounded p-2"><div class="mono text-[9px] text-[#8B92A0]">EXTRA</div><div class="mono text-xs font-bold text-[#FB923C]">${fmtMin(t.extra)}</div></div>
+    </div>
+    ${S.run.paused?`<div class="flex flex-wrap gap-1.5">${['Break','Interrupted','Blocked','Context switch'].map(r=>`<button onclick="setReason('${r}')" class="px-2 py-0.5 rounded text-[10px] mono border ${S.run.reason===r?'border-[#FB923C] text-[#FB923C] bg-[#FB923C]/10':'border-[#323744] text-[#8B92A0]'}">${r}</button>`).join('')}</div>`:''}
+    <div class="grid grid-cols-2 gap-2">
+      <button onclick="togglePause()" class="btn px-3 py-2 rounded text-xs mono font-bold uppercase">${S.run.paused?'▶ Resume':'⏸ Pause'}</button>
+      <button onclick="parkTask()" class="btn px-3 py-2 rounded text-xs mono font-bold uppercase">⏏ Park</button>
+    </div>
+    <button onclick="submitDone()" class="btn-mint w-full px-3 py-2.5 rounded text-xs mono font-bold uppercase">✓ Submit as completed</button>
+  </div>`;
+}
+
+function submitDone(){
+  const t=S.tasks.find(x=>x.id===S.run.id), est=t.est*60, diff=t.spent-est, late = Date.now()>t.due;
+  const body=$('done-body');
+  body.innerHTML = `
+    <div class="mono text-xs font-bold uppercase tracking-wider text-[#4ADE80]">Submit completion</div>
+    <div class="text-sm font-semibold">${t.title}</div>
+    <div class="grid grid-cols-2 gap-2 text-center">
+      ${[['ESTIMATE',t.est+'m','#8B92A0'],['FOCUS',fmtMin(t.spent),'#60A5FA'],['OVERTIME',fmtMin(Math.max(0,diff)),'#FF6B47'],['EXTRA (PAUSES)',fmtMin(t.extra),'#FB923C']].map(([l,v,c])=>`<div class="well rounded p-2.5"><div class="mono text-[9px] text-[#8B92A0]">${l}</div><div class="mono text-lg font-bold" style="color:${c}">${v}</div></div>`).join('')}
+    </div>
+    <div class="well rounded p-2.5 text-xs mono flex justify-between"><span>Total wall time</span><span class="font-bold">${fmtMin(t.spent+t.extra)}</span></div>
+    <div class="text-[11px] ${late?'text-[#FF6B47]':'text-[#4ADE80]'} mono">${late?'⚠ Submitted after deadline':'✓ Submitted before deadline'} · estimate ${diff>0?'under':'over'}-shot by ${fmtMin(Math.abs(diff))}</div>
+    <textarea id="d-note" rows="2" class="w-full well rounded p-2 text-xs mono" placeholder="Optional note → saved as markdown in the task log"></textarea>
+    <div class="flex justify-end gap-2">
+      <button onclick="$('done-modal').classList.add('hidden')" class="btn px-3 py-1.5 rounded text-xs mono">Keep working</button>
+      <button onclick="confirmDone()" class="btn-mint px-4 py-1.5 rounded text-xs mono font-bold uppercase">Confirm</button></div>`;
+  $('done-modal').classList.remove('hidden');
+}
+function confirmDone(){
+  const t=S.tasks.find(x=>x.id===S.run.id), g=gate();
+  t.late = Date.now()>t.due; t.status='done'; t.doneAt=Date.now(); t.note=$('d-note').value;
+  // gate bookkeeping (count only completions that count toward the active gate)
+  let msg='Task completed';
+  if(g && (g.type==='M'||g.type==='L') && t.pri===g.type){
+    S.quota[g.type]++;
+    if(S.quota[g.type]>=NEED){ S.cleared[g.type]=true; S.quota[g.type]=0; msg='🔓 Gate cleared — Aabit unlocked'; }
+  }
+  S.run=null; $('done-modal').classList.add('hidden');
+  if(g && g.type==='H' && !gate()) msg='🔓 All overdue high tasks done — Aabit unlocked';
+  render(); toast(msg);
+}
+function delTask(id){ if(S.run&&S.run.id===id) return toast('Stop the timer first'); S.tasks=S.tasks.filter(t=>t.id!==id); render(); }
+
+/* ---------- modals ---------- */
+function toLocal(ms){ const d=new Date(ms-new Date().getTimezoneOffset()*M); return d.toISOString().slice(0,16); }
+function quickDue(h){ $('a-due').value=toLocal(Date.now()+h*H); }
+function openAdd(){
+  $('a-cat').innerHTML=S.cats.map(c=>`<option value="${c.id}" ${S.cat===c.id?'selected':''}>${c.name}</option>`).join('');
+  $('a-title').value=''; quickDue(24); drawPri(); $('add-modal').classList.remove('hidden'); $('a-title').focus();
+}
+function closeAdd(){ $('add-modal').classList.add('hidden'); }
+function drawPri(){
+  $('a-pri').innerHTML=['H','M','L'].map(k=>`<button onclick="newPri='${k}';drawPri()" class="flex-1 px-3 py-2 rounded text-xs mono font-bold ${newPri===k?'chip-'+k:'btn'}">${PRI[k].label}</button>`).join('');
+  const w=$('a-warn'), pm=pending().filter(t=>t.pri==='M').length, pl=pending().filter(t=>t.pri==='L').length;
+  if(newPri==='M' && pm+1>TH.M){ w.textContent=`⚠ This makes ${pm+1} medium pending (> ${TH.M}) → you'll owe ${NEED} medium completions.`; w.classList.remove('hidden'); }
+  else if(newPri==='L' && pl+1>TH.L){ w.textContent=`⚠ This makes ${pl+1} low pending (> ${TH.L}) → you'll owe ${NEED} low completions.`; w.classList.remove('hidden'); }
+  else if(newPri==='H'){ w.textContent='⚠ Miss this deadline and the whole app locks.'; w.classList.remove('hidden'); }
+  else w.classList.add('hidden');
+}
+function saveTask(){
+  const title=$('a-title').value.trim(); if(!title) return toast('Title required');
+  const due=new Date($('a-due').value).getTime(); if(!due) return toast('Deadline required');
+  S.tasks.push({ id:S.nid++, title, cat:$('a-cat').value, pri:newPri, due, est:+$('a-est').value||30, status:'todo', created:Date.now(), spent:0, extra:0 });
+  if(newPri==='M'){ S.cleared.M=false; S.quota.M=0; } if(newPri==='L'){ S.cleared.L=false; S.quota.L=0; }
+  closeAdd(); render();
+}
+function openCat(){ $('c-name').value=''; drawColors(); $('cat-modal').classList.remove('hidden'); $('c-name').focus(); }
+function closeCat(){ $('cat-modal').classList.add('hidden'); }
+function drawColors(){ $('c-colors').innerHTML=COLORS.map(c=>`<button onclick="newColor='${c}';drawColors()" class="w-7 h-7 rounded border-2" style="background:${c};border-color:${newColor===c?'#fff':'transparent'}"></button>`).join(''); }
+function saveCat(){ const n=$('c-name').value.trim(); if(!n) return toast('Name required'); const id='c'+Date.now(); S.cats.push({id,name:n,color:newColor}); S.cat=id; closeCat(); render(); }
+function renderModalBits(){ drawPri(); }
+
+loadScenario('normal');
+</script>
+</body>
+</html>

@@ -9,6 +9,7 @@ import { Settings } from './components/common/Setting';
 import { GlobalErrorToast } from './components/common/GlobalErrorToast';
 import { TrackerPage } from './components/tracker/TrackerPage';
 import { RoadmapsPage } from './components/roadmaps/RoadmapsPage';
+import { TasksPage } from './components/tasks/TasksPage';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const sessionToken = localStorage.getItem('aabit_session_token');
@@ -30,6 +31,7 @@ function App() {
         }>
           <Route index element={<TrackerPage />} />
           <Route path="tracker"    element={<TrackerPage />} />
+          <Route path="tasks"      element={<TasksPage />} />
           <Route path="roadmaps"   element={<RoadmapsPage />} />
           <Route path="journal"    element={<ExperienceDashboard />} />
           <Route path="sprints"    element={<SprintDashboard />} />
