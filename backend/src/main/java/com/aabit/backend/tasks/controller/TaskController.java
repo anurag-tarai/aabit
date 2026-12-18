@@ -80,4 +80,28 @@ public class TaskController {
         taskService.deleteTask(securityUtils.getCurrentUserId(), taskId);
         return ResponseEntity.noContent().build();
     }
+
+    @PutMapping("/{taskId}")
+    public ResponseEntity<TaskResponse> updateTask(
+            @PathVariable UUID taskId,
+            @Valid @RequestBody UpdateTaskRequest req) {
+        return ResponseEntity.ok(taskService.updateTask(securityUtils.getCurrentUserId(), taskId, req));
+    }
+
+    @PostMapping("/{taskId}/subtasks")
+    public ResponseEntity<TaskResponse> addSubtask(
+            @PathVariable UUID taskId,
+            @Valid @RequestBody CreateSubtaskRequest req) {
+        return ResponseEntity.ok(taskService.addSubtask(securityUtils.getCurrentUserId(), taskId, req));
+    }
+
+    @PatchMapping("/subtasks/{subtaskId}/toggle")
+    public ResponseEntity<TaskResponse> toggleSubtask(@PathVariable UUID subtaskId) {
+        return ResponseEntity.ok(taskService.toggleSubtask(securityUtils.getCurrentUserId(), subtaskId));
+    }
+
+    @DeleteMapping("/subtasks/{subtaskId}")
+    public ResponseEntity<TaskResponse> deleteSubtask(@PathVariable UUID subtaskId) {
+        return ResponseEntity.ok(taskService.deleteSubtask(securityUtils.getCurrentUserId(), subtaskId));
+    }
 }

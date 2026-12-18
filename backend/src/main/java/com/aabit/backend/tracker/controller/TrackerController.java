@@ -45,6 +45,17 @@ public class TrackerController {
         return ResponseEntity.ok(Map.of("completed", completed));
     }
 
+    @GetMapping("/no-excuse-status")
+    public ResponseEntity<NoExcuseStatusResponse> getNoExcuseStatus() {
+        return ResponseEntity.ok(trackerService.getNoExcuseStatus(securityUtils.getCurrentUserId()));
+    }
+
+    @PatchMapping("/habits/{habitId}/no-excuse")
+    public ResponseEntity<Map<String, Boolean>> toggleNoExcuse(@PathVariable UUID habitId) {
+        boolean noExcuse = trackerService.toggleNoExcuse(securityUtils.getCurrentUserId(), habitId);
+        return ResponseEntity.ok(Map.of("noExcuse", noExcuse));
+    }
+
     @GetMapping("/rules")
     public ResponseEntity<List<RuleResponse>> getRules() {
         return ResponseEntity.ok(trackerService.getRules(securityUtils.getCurrentUserId()));

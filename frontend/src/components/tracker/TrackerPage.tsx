@@ -121,9 +121,25 @@ export const TrackerPage: React.FC = () => {
     try {
       await trackerApi.toggle(habitId, iso);
       await loadAll();
+      window.dispatchEvent(new CustomEvent('aabit-no-excuse-updated'));
     } catch (e: unknown) {
       const msg = (e as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Could not update habit.';
       setStatusMsg({ text: msg, isErr: true });
+    }
+  };
+
+  const handleToggleNoExcuse = async (habitId: string) => {
+    if (!weekData?.activeTemplate?.isActive) {
+      setStatusMsg({ text: 'LOCKED: Archived tracker version is read-only.', isErr: true });
+      return;
+    }
+    clickDetent(900);
+    try {
+      await trackerApi.toggleNoExcuse(habitId);
+      await loadAll();
+      window.dispatchEvent(new CustomEvent('aabit-no-excuse-updated'));
+    } catch {
+      setStatusMsg({ text: 'Could not update No-Excuse flag.', isErr: true });
     }
   };
 
@@ -134,7 +150,11 @@ export const TrackerPage: React.FC = () => {
       return;
     }
     clickDetent(1120);
-    const existingHabits: HabitInput[] = (weekData?.rows || []).map(r => ({ category: r.category, name: r.name }));
+    const existingHabits: HabitInput[] = (weekData?.rows || []).map(r => ({
+      category: r.category,
+      name: r.name,
+      noExcuse: r.noExcuse,
+    }));
     const nextHabits: HabitInput[] = [...existingHabits, { category: newHabitCat.trim() || 'GENERAL', name: trimmed }];
     const title = weekData?.activeTemplate?.title || 'Personal Arc Tracker';
     try {
@@ -500,7 +520,30 @@ export const TrackerPage: React.FC = () => {
                             </tr>
                           )}
                           <tr className={`border-b border-[#242832] ${isRowHi ? 'row-hi' : ''}`}>
-                            <td className="p-2.5 font-medium transition-colors">{r.name}</td>
+                            <td className="p-2.5 font-medium transition-colors">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="truncate">{r.name}</span>
+                                <div className="flex items-center gap-1.5 flex-shrink-0">
+                                  {r.brokenWarning && (
+                                    <span className="px-1.5 py-0.5 rounded bg-[#FF471A]/20 border border-[#FF471A]/60 font-mono text-[9px] font-bold text-[#FF6B47]">
+                                      BROKEN
+                                    </span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleNoExcuse(r.id)}
+                                    title={r.noExcuse ? 'No-Excuse active (click to turn off)' : 'Mark as No-Excuse habit'}
+                                    className={`px-1.5 py-0.5 rounded font-mono text-[9px] font-bold border transition-colors ${
+                                      r.noExcuse
+                                        ? 'bg-[#FF471A]/15 border-[#FF471A]/50 text-[#FF6B47]'
+                                        : 'border-transparent text-[#5B6272] hover:text-[#8B92A0] hover:border-[#2A2F3A]'
+                                    }`}
+                                  >
+                                    {r.noExcuse ? '⚡ NO EXCUSE' : '⚡'}
+                                  </button>
+                                </div>
+                              </div>
+                            </td>
                             {weekDays.map((d, di) => {
                               const checked = Boolean(r.checks[d.iso]);
                               const isColHi = hoverCell?.colIdx === di;

@@ -68,6 +68,9 @@ public class TaskItem {
     @Column(name = "completed_late", nullable = false)
     private Boolean completedLate;
 
+    @Column(name = "allow_reschedule", nullable = false)
+    private Boolean allowReschedule;
+
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
@@ -80,6 +83,7 @@ public class TaskItem {
         if (extraSeconds == null) extraSeconds = 0L;
         if (isPaused == null) isPaused = false;
         if (completedLate == null) completedLate = false;
+        if (allowReschedule == null) allowReschedule = false;
         if (note == null) note = "";
     }
 }

@@ -1,8 +1,7 @@
 import axios from 'axios';
 
 export const api = axios.create({
-  baseURL: 'https://aabit.onrender.com/api/v1',
-  // baseURL: 'http://localhost:8080/api/v1',
+  baseURL: import.meta.env.VITE_API_BASE_URL || 'https://aabit.onrender.com/api/v1',
 });
 
 export interface Tag {

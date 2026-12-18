@@ -10,6 +10,7 @@ import com.aabit.backend.tasks.entity.TaskItem.Status;
 import com.aabit.backend.tasks.repository.TaskCategoryRepository;
 import com.aabit.backend.tasks.repository.TaskGateStateRepository;
 import com.aabit.backend.tasks.repository.TaskItemRepository;
+import com.aabit.backend.tasks.repository.TaskSubtaskRepository;
 import com.aabit.backend.tasks.service.TaskGateService;
 import com.aabit.backend.tasks.service.TaskService;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +34,7 @@ class TaskServiceTest {
 
     @Mock TaskCategoryRepository categoryRepo;
     @Mock TaskItemRepository taskRepo;
+    @Mock TaskSubtaskRepository subtaskRepo;
     @Mock TaskGateStateRepository gateStateRepo;
     @Mock BackupDirtyTracker dirtyTracker;
 
@@ -42,7 +44,7 @@ class TaskServiceTest {
     @BeforeEach
     void setup() {
         gateService = new TaskGateService(taskRepo, gateStateRepo);
-        taskService = new TaskService(categoryRepo, taskRepo, gateStateRepo, gateService, dirtyTracker);
+        taskService = new TaskService(categoryRepo, taskRepo, subtaskRepo, gateStateRepo, gateService, dirtyTracker);
     }
 
     @Test
@@ -231,5 +233,59 @@ class TaskServiceTest {
 
         TaskResponse completed = taskService.completeTask(userId, taskId, new CompleteTaskRequest("done"));
         assertEquals(Status.DONE, completed.status());
+    }
+
+    @Test
+    void cannotDeleteCategoryWithTasks() {
+        UUID userId = UUID.randomUUID();
+        UUID catId = UUID.randomUUID();
+        TaskCategory cat = TaskCategory.builder().id(catId).userId(userId).name("Eng").color("#4ADE80").build();
+
+        when(categoryRepo.findByIdAndUserId(catId, userId)).thenReturn(Optional.of(cat));
+        when(taskRepo.countByCategoryId(catId)).thenReturn(2L);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> taskService.deleteCategory(userId, catId));
+        assertTrue(ex.getMessage().contains("still has tasks"));
+    }
+
+    @Test
+    void rescheduleAllowedOnlyWhenEnabledAndBeforeDeadlineAndUnlock() {
+        UUID userId = UUID.randomUUID();
+        UUID catId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        OffsetDateTime future = OffsetDateTime.now().plusHours(6);
+        OffsetDateTime newFuture = future.plusHours(4);
+
+        TaskCategory cat = TaskCategory.builder().id(catId).userId(userId).name("Eng").color("#4ADE80").build();
+        TaskItem noReschedule = TaskItem.builder()
+                .id(taskId).userId(userId).categoryId(catId)
+                .title("Fixed").priority(Priority.MEDIUM)
+                .deadline(future).estimatedMinutes(30).status(Status.TODO)
+                .allowReschedule(false).spentSeconds(0L).extraSeconds(0L).isPaused(false).completedLate(false).build();
+
+        when(taskRepo.findByIdAndUserId(taskId, userId)).thenReturn(Optional.of(noReschedule));
+        when(categoryRepo.findByIdAndUserId(catId, userId)).thenReturn(Optional.of(cat));
+        when(taskRepo.findByUserIdAndStatusNot(userId, Status.DONE)).thenReturn(List.of(noReschedule));
+        when(gateStateRepo.findById(userId)).thenReturn(Optional.empty());
+
+        IllegalStateException disabledEx = assertThrows(IllegalStateException.class,
+                () -> taskService.updateTask(userId, taskId,
+                        new UpdateTaskRequest(catId, "Fixed", Priority.MEDIUM, newFuture, 30)));
+        assertTrue(disabledEx.getMessage().contains("Rescheduling is disabled"));
+
+        // Enable allowReschedule -> succeeds while unlocked and before deadline
+        noReschedule.setAllowReschedule(true);
+        when(taskRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        TaskResponse updated = taskService.updateTask(userId, taskId,
+                new UpdateTaskRequest(catId, "Fixed", Priority.MEDIUM, newFuture, 30));
+        assertEquals(newFuture, updated.deadline());
+
+        // Past deadline -> rejected
+        noReschedule.setDeadline(OffsetDateTime.now().minusMinutes(10));
+        IllegalStateException pastEx = assertThrows(IllegalStateException.class,
+                () -> taskService.updateTask(userId, taskId,
+                        new UpdateTaskRequest(catId, "Fixed", Priority.MEDIUM, newFuture, 30)));
+        assertTrue(pastEx.getMessage().contains("Cannot reschedule"));
     }
 }

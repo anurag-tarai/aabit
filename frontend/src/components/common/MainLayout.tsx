@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Activity, Settings, Menu, CheckSquare, Compass, ListTodo, Lock } from 'lucide-react';
-import { tasksApi, type TaskGateStatus } from '../../api/v2Api';
+import { tasksApi, trackerApi, type NoExcuseStatusResponse, type TaskGateStatus } from '../../api/v2Api';
 import { showErrorToast } from '../../utils/toast';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -228,6 +228,7 @@ const FloatingDock = ({ gate }: { gate: TaskGateStatus | null }) => {
 export const MainLayout = () => {
   const [gate, setGate] = useState<TaskGateStatus | null>(null);
   const [gateReady, setGateReady] = useState(false);
+  const [noExcuse, setNoExcuse] = useState<NoExcuseStatusResponse | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -247,31 +248,67 @@ export const MainLayout = () => {
           if (active) setGateReady(true);
         });
     };
+    const checkNoExcuse = () => {
+      trackerApi.getNoExcuseStatus()
+        .then((res) => {
+          if (active) setNoExcuse(res);
+        })
+        .catch(() => {});
+    };
+
     checkGate();
+    checkNoExcuse();
 
     const onGateUpdate = (e: Event) => {
       const custom = e as CustomEvent<TaskGateStatus>;
       if (custom.detail) setGate(custom.detail);
     };
     const onGateLocked = () => checkGate();
+    const onNoExcuseUpdate = () => checkNoExcuse();
     window.addEventListener('aabit-gate-updated', onGateUpdate);
     window.addEventListener('aabit-gate-locked', onGateLocked);
-    const interval = setInterval(checkGate, 30000);
+    window.addEventListener('aabit-no-excuse-updated', onNoExcuseUpdate);
+    const interval = setInterval(() => {
+      checkGate();
+      checkNoExcuse();
+    }, 30000);
     return () => {
       active = false;
       clearInterval(interval);
       window.removeEventListener('aabit-gate-updated', onGateUpdate);
       window.removeEventListener('aabit-gate-locked', onGateLocked);
+      window.removeEventListener('aabit-no-excuse-updated', onNoExcuseUpdate);
     };
   }, [location.pathname, navigate]);
 
   const shouldHoldOutlet = !gateReady && location.pathname !== '/tasks';
   const blockedByGate = Boolean(gate?.locked && location.pathname !== '/tasks');
+  const redAlert = Boolean(noExcuse?.redWarning);
 
   return (
-    <div className="min-h-screen bg-[#121419] text-[#ECEFF4] font-sans selection:bg-[#252933] selection:text-white">
+    <div className={`min-h-screen bg-[#121419] text-[#ECEFF4] font-sans selection:bg-[#252933] selection:text-white transition-colors duration-300 ${redAlert ? 'aabit-red-alert' : ''}`}>
       <FloatingDock gate={gate} />
       <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 md:px-6 py-4 md:py-6">
+        {redAlert && (
+          <div className="mb-4 rounded-lg border border-[#FF471A]/70 bg-[#2A0D10]/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-[0_0_24px_rgba(255,71,26,0.2)]">
+            <div className="flex items-center gap-2.5 text-xs">
+              <span className="font-mono font-extrabold text-[#FF6B47] tracking-wider">
+                ⚠ NO-EXCUSE STREAK BROKEN
+              </span>
+              <span className="text-[#FFD4CC]">
+                {noExcuse?.brokenHabits.join(', ')} — Complete today on Tracker to restore normal theme.
+              </span>
+            </div>
+            {location.pathname !== '/' && location.pathname !== '/tracker' && !gate?.locked && (
+              <button
+                onClick={() => navigate('/')}
+                className="px-2.5 py-1 rounded bg-[#FF471A] text-white font-mono text-[10px] font-bold uppercase"
+              >
+                Go to Tracker
+              </button>
+            )}
+          </div>
+        )}
         <main className="w-full animate-in fade-in slide-in-from-bottom-2 duration-300">
           {shouldHoldOutlet || blockedByGate ? (
             <div className="pd-pod p-6 text-center font-mono text-xs text-[#8B92A0]">

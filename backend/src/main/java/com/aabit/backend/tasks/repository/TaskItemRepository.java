@@ -13,4 +13,5 @@ public interface TaskItemRepository extends JpaRepository<TaskItem, UUID> {
     List<TaskItem> findByUserIdAndStatusNot(UUID userId, Status status);
     Optional<TaskItem> findByIdAndUserId(UUID id, UUID userId);
     Optional<TaskItem> findFirstByUserIdAndStatus(UUID userId, Status status);
+    long countByCategoryId(UUID categoryId);
 }

@@ -25,4 +25,12 @@ public class TrackerHabit {
 
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder;
+
+    @Column(name = "no_excuse", nullable = false)
+    private Boolean noExcuse;
+
+    @PrePersist
+    void onCreate() {
+        if (noExcuse == null) noExcuse = false;
+    }
 }

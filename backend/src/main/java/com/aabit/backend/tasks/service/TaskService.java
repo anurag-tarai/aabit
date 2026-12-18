@@ -8,9 +8,11 @@ import com.aabit.backend.tasks.entity.TaskGateState;
 import com.aabit.backend.tasks.entity.TaskItem;
 import com.aabit.backend.tasks.entity.TaskItem.Priority;
 import com.aabit.backend.tasks.entity.TaskItem.Status;
+import com.aabit.backend.tasks.entity.TaskSubtask;
 import com.aabit.backend.tasks.repository.TaskCategoryRepository;
 import com.aabit.backend.tasks.repository.TaskGateStateRepository;
 import com.aabit.backend.tasks.repository.TaskItemRepository;
+import com.aabit.backend.tasks.repository.TaskSubtaskRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +28,7 @@ public class TaskService {
 
     private final TaskCategoryRepository categoryRepo;
     private final TaskItemRepository taskRepo;
+    private final TaskSubtaskRepository subtaskRepo;
     private final TaskGateStateRepository gateStateRepo;
     private final TaskGateService gateService;
     private final BackupDirtyTracker dirtyTracker;
@@ -59,13 +62,22 @@ public class TaskService {
                 })
                 .toList();
 
+        List<UUID> taskIds = allTasks.stream().map(TaskItem::getId).toList();
+        Map<UUID, List<SubtaskResponse>> subtaskMap = taskIds.isEmpty()
+                ? Map.of()
+                : subtaskRepo.findByTaskIdInOrderBySortOrderAscCreatedAtAsc(taskIds).stream()
+                        .collect(Collectors.groupingBy(
+                                TaskSubtask::getTaskId,
+                                Collectors.mapping(this::toSubtaskResponse, Collectors.toList())
+                        ));
+
         List<TaskResponse> taskResponses = allTasks.stream()
                 .sorted(Comparator
                         .comparing((TaskItem t) -> t.getStatus() == Status.DONE)
                         .thenComparing((TaskItem t) -> !(t.getStatus() != Status.DONE && t.getDeadline().isBefore(now)))
                         .thenComparing(t -> priorityRank(t.getPriority()))
                         .thenComparing(TaskItem::getDeadline))
-                .map(t -> toTaskResponse(t, catMap.get(t.getCategoryId()), gate, now))
+                .map(t -> toTaskResponse(t, catMap.get(t.getCategoryId()), gate, now, subtaskMap.getOrDefault(t.getId(), List.of())))
                 .toList();
 
         return new TasksDashboardResponse(catResponses, taskResponses, gate, now);
@@ -91,14 +103,11 @@ public class TaskService {
     public void deleteCategory(UUID userId, UUID categoryId) {
         TaskCategory cat = categoryRepo.findByIdAndUserId(categoryId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found."));
+        if (taskRepo.countByCategoryId(categoryId) > 0) {
+            throw new IllegalStateException("Cannot delete category while it still has tasks. Delete or move its tasks first.");
+        }
         if (gateService.evaluateGate(userId).locked()) {
             throw new IllegalStateException("System is locked. Clear the active gate by completing tasks before deleting categories.");
-        }
-        boolean hasRunning = taskRepo.findFirstByUserIdAndStatus(userId, Status.IN_PROGRESS)
-                .map(t -> t.getCategoryId().equals(categoryId))
-                .orElse(false);
-        if (hasRunning) {
-            throw new IllegalStateException("Stop or park the running task in this category first.");
         }
         categoryRepo.delete(cat);
         dirtyTracker.markDirty(userId);
@@ -115,6 +124,7 @@ public class TaskService {
                 .priority(req.priority())
                 .deadline(req.deadline())
                 .estimatedMinutes(req.estimatedMinutes())
+                .allowReschedule(Boolean.TRUE.equals(req.allowReschedule()))
                 .status(Status.TODO)
                 .build());
 
@@ -275,6 +285,100 @@ public class TaskService {
         dirtyTracker.markDirty(userId);
     }
 
+    @Transactional
+    public TaskResponse updateTask(UUID userId, UUID taskId, UpdateTaskRequest req) {
+        OffsetDateTime now = OffsetDateTime.now();
+        TaskItem task = getTask(userId, taskId);
+        if (task.getStatus() == Status.DONE) {
+            throw new IllegalStateException("Completed tasks cannot be edited.");
+        }
+        TaskCategory cat = categoryRepo.findByIdAndUserId(req.categoryId(), userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found."));
+
+        GateStatusResponse gate = gateService.evaluateGate(userId);
+        boolean deadlineChanged = Duration.between(task.getDeadline(), req.deadline()).abs().toSeconds() > 59;
+        if (deadlineChanged) {
+            if (!Boolean.TRUE.equals(task.getAllowReschedule())) {
+                throw new IllegalStateException("Rescheduling is disabled for this task.");
+            }
+            if (gate.locked() || task.getDeadline().isBefore(now)) {
+                throw new IllegalStateException("Cannot reschedule after deadline or while system is locked.");
+            }
+        }
+        if (gate.locked()) {
+            boolean isOverdueHigh = task.getPriority() == Priority.HIGH && task.getDeadline().isBefore(now);
+            if (isOverdueHigh && req.priority() != Priority.HIGH) {
+                throw new IllegalStateException("Cannot downgrade priority of an overdue HIGH task while locked.");
+            }
+            if ((gate.gateType() == GateType.MEDIUM_DEBT && task.getPriority() == Priority.MEDIUM && req.priority() != Priority.MEDIUM)
+                    || (gate.gateType() == GateType.LOW_DEBT && task.getPriority() == Priority.LOW && req.priority() != Priority.LOW)) {
+                throw new IllegalStateException("Cannot change priority of a gated task while debt gate is active.");
+            }
+        }
+
+        Priority oldPriority = task.getPriority();
+        task.setCategoryId(cat.getId());
+        task.setTitle(req.title().trim());
+        task.setPriority(req.priority());
+        if (deadlineChanged) {
+            task.setDeadline(req.deadline());
+        }
+        task.setEstimatedMinutes(req.estimatedMinutes());
+        TaskItem saved = taskRepo.save(task);
+
+        if (oldPriority != saved.getPriority()) {
+            gateService.onTaskCreated(userId, saved.getPriority());
+        }
+        dirtyTracker.markDirty(userId);
+
+        GateStatusResponse gateAfter = gateService.evaluateGate(userId);
+        return toTaskResponse(saved, cat, gateAfter, now);
+    }
+
+    @Transactional
+    public TaskResponse addSubtask(UUID userId, UUID taskId, CreateSubtaskRequest req) {
+        OffsetDateTime now = OffsetDateTime.now();
+        TaskItem task = getTask(userId, taskId);
+        if (task.getStatus() == Status.DONE) {
+            throw new IllegalStateException("Cannot add subtasks to a completed task.");
+        }
+        List<TaskSubtask> existing = subtaskRepo.findByTaskIdOrderBySortOrderAscCreatedAtAsc(taskId);
+        subtaskRepo.save(TaskSubtask.builder()
+                .taskId(taskId)
+                .title(req.title().trim())
+                .done(false)
+                .sortOrder(existing.size())
+                .build());
+        dirtyTracker.markDirty(userId);
+        TaskCategory cat = categoryRepo.findByIdAndUserId(task.getCategoryId(), userId).orElse(null);
+        return toTaskResponse(task, cat, gateService.evaluateGate(userId), now);
+    }
+
+    @Transactional
+    public TaskResponse toggleSubtask(UUID userId, UUID subtaskId) {
+        OffsetDateTime now = OffsetDateTime.now();
+        TaskSubtask sub = subtaskRepo.findById(subtaskId)
+                .orElseThrow(() -> new ResourceNotFoundException("Subtask not found."));
+        TaskItem task = getTask(userId, sub.getTaskId());
+        sub.setDone(!Boolean.TRUE.equals(sub.getDone()));
+        subtaskRepo.save(sub);
+        dirtyTracker.markDirty(userId);
+        TaskCategory cat = categoryRepo.findByIdAndUserId(task.getCategoryId(), userId).orElse(null);
+        return toTaskResponse(task, cat, gateService.evaluateGate(userId), now);
+    }
+
+    @Transactional
+    public TaskResponse deleteSubtask(UUID userId, UUID subtaskId) {
+        OffsetDateTime now = OffsetDateTime.now();
+        TaskSubtask sub = subtaskRepo.findById(subtaskId)
+                .orElseThrow(() -> new ResourceNotFoundException("Subtask not found."));
+        TaskItem task = getTask(userId, sub.getTaskId());
+        subtaskRepo.delete(sub);
+        dirtyTracker.markDirty(userId);
+        TaskCategory cat = categoryRepo.findByIdAndUserId(task.getCategoryId(), userId).orElse(null);
+        return toTaskResponse(task, cat, gateService.evaluateGate(userId), now);
+    }
+
     private TaskItem getTask(UUID userId, UUID taskId) {
         return taskRepo.findByIdAndUserId(taskId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found."));
@@ -310,6 +414,18 @@ public class TaskService {
     }
 
     private TaskResponse toTaskResponse(TaskItem t, TaskCategory cat, GateStatusResponse gate, OffsetDateTime now) {
+        List<SubtaskResponse> subs = subtaskRepo.findByTaskIdOrderBySortOrderAscCreatedAtAsc(t.getId()).stream()
+                .map(this::toSubtaskResponse)
+                .toList();
+        return toTaskResponse(t, cat, gate, now, subs);
+    }
+
+    private TaskResponse toTaskResponse(
+            TaskItem t,
+            TaskCategory cat,
+            GateStatusResponse gate,
+            OffsetDateTime now,
+            List<SubtaskResponse> subtasks) {
         boolean overdue = t.getStatus() != Status.DONE && t.getDeadline().isBefore(now);
         boolean allowed = gateService.isTaskAllowedUnderGate(t, gate, now);
         return new TaskResponse(
@@ -333,7 +449,18 @@ public class TaskService {
                 Boolean.TRUE.equals(t.getCompletedLate()),
                 t.getCreatedAt(),
                 overdue,
-                allowed
+                allowed,
+                Boolean.TRUE.equals(t.getAllowReschedule()),
+                subtasks
+        );
+    }
+
+    private SubtaskResponse toSubtaskResponse(TaskSubtask s) {
+        return new SubtaskResponse(
+                s.getId(),
+                s.getTitle(),
+                Boolean.TRUE.equals(s.getDone()),
+                s.getSortOrder() != null ? s.getSortOrder() : 0
         );
     }
 }

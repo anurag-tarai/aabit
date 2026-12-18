@@ -37,7 +37,7 @@ public class TrackerService {
 
         List<TrackerTemplate> allVersions = templateRepo.findByUserIdOrderByCreatedAtDesc(userId);
         if (allVersions.isEmpty()) {
-            return new WeekViewResponse(null, List.of(), weekStart, weekEnd, List.of(), 0, 0, 0);
+            return new WeekViewResponse(null, List.of(), weekStart, weekEnd, List.of(), 0, 0, 0, List.of());
         }
 
         TrackerTemplate selected = requestedTemplateId != null
@@ -52,8 +52,10 @@ public class TrackerService {
         List<UUID> habitIds = habits.stream().map(TrackerHabit::getId).toList();
 
         LocalDate today = LocalDate.now();
+        LocalDate yesterday = today.minusDays(1);
         LocalDate queryEnd = today.isAfter(weekEnd) ? today : weekEnd;
-        LocalDate queryStart = today.isBefore(weekStart) ? today : weekStart;
+        LocalDate queryStart = yesterday.isBefore(weekStart) ? yesterday : weekStart;
+        if (today.isBefore(queryStart)) queryStart = today;
 
         List<TrackerDailyLog> logs = habitIds.isEmpty()
                 ? List.of()
@@ -76,6 +78,9 @@ public class TrackerService {
         int totalCells = 0;
         int todayDone = 0;
         List<HabitRowResponse> rows = new ArrayList<>(habits.size());
+        List<String> brokenNoExcuse = new ArrayList<>();
+        boolean templateExistedYesterday = selected.getCreatedAt() == null
+                || !selected.getCreatedAt().toLocalDate().isAfter(yesterday);
 
         for (TrackerHabit h : habits) {
             Map<LocalDate, Boolean> habitLogs = logMap.getOrDefault(h.getId(), Map.of());
@@ -93,6 +98,16 @@ public class TrackerService {
                 todayDone++;
             }
 
+            boolean isNoExcuse = Boolean.TRUE.equals(h.getNoExcuse());
+            boolean brokenWarning = isNoExcuse
+                    && Boolean.TRUE.equals(selected.getIsActive())
+                    && templateExistedYesterday
+                    && !Boolean.TRUE.equals(habitLogs.get(yesterday))
+                    && !Boolean.TRUE.equals(habitLogs.get(today));
+            if (brokenWarning) {
+                brokenNoExcuse.add(h.getName());
+            }
+
             int denom = Math.max(elapsedDays, doneDays);
             if (denom == 0) denom = 7;
             int pct = (int) Math.round((doneDays * 100.0) / denom);
@@ -105,6 +120,8 @@ public class TrackerService {
                     h.getCategory(),
                     h.getName(),
                     h.getSortOrder(),
+                    isNoExcuse,
+                    brokenWarning,
                     checks,
                     doneDays,
                     denom,
@@ -123,7 +140,8 @@ public class TrackerService {
                 rows,
                 overallPct,
                 todayDone,
-                habits.size()
+                habits.size(),
+                brokenNoExcuse
         );
     }
 
@@ -202,6 +220,61 @@ public class TrackerService {
 
         dirtyTracker.markDirty(userId);
         return toSummary(nextTemplate);
+    }
+
+    @Transactional(readOnly = true)
+    public NoExcuseStatusResponse getNoExcuseStatus(UUID userId) {
+        TrackerTemplate active = templateRepo.findFirstByUserIdAndIsActiveTrueOrderByCreatedAtDesc(userId)
+                .orElse(null);
+        if (active == null) {
+            return new NoExcuseStatusResponse(false, List.of());
+        }
+        LocalDate today = LocalDate.now();
+        LocalDate yesterday = today.minusDays(1);
+        if (active.getCreatedAt() != null && active.getCreatedAt().toLocalDate().isAfter(yesterday)) {
+            return new NoExcuseStatusResponse(false, List.of());
+        }
+
+        List<TrackerHabit> noExcuseHabits = habitRepo.findByTemplateIdOrderBySortOrderAsc(active.getId()).stream()
+                .filter(h -> Boolean.TRUE.equals(h.getNoExcuse()))
+                .toList();
+        if (noExcuseHabits.isEmpty()) {
+            return new NoExcuseStatusResponse(false, List.of());
+        }
+
+        List<UUID> ids = noExcuseHabits.stream().map(TrackerHabit::getId).toList();
+        List<TrackerDailyLog> logs = logRepo.findByUserIdAndHabitIdInAndLogDateBetween(userId, ids, yesterday, today);
+        Map<UUID, Set<LocalDate>> doneDates = new HashMap<>();
+        for (TrackerDailyLog l : logs) {
+            if (Boolean.TRUE.equals(l.getCompleted())) {
+                doneDates.computeIfAbsent(l.getHabitId(), k -> new HashSet<>()).add(l.getLogDate());
+            }
+        }
+
+        List<String> broken = new ArrayList<>();
+        for (TrackerHabit h : noExcuseHabits) {
+            Set<LocalDate> dates = doneDates.getOrDefault(h.getId(), Set.of());
+            if (!dates.contains(yesterday) && !dates.contains(today)) {
+                broken.add(h.getName());
+            }
+        }
+        return new NoExcuseStatusResponse(!broken.isEmpty(), broken);
+    }
+
+    @Transactional
+    public boolean toggleNoExcuse(UUID userId, UUID habitId) {
+        TrackerHabit habit = habitRepo.findById(habitId)
+                .orElseThrow(() -> new IllegalArgumentException("Habit not found."));
+        TrackerTemplate template = templateRepo.findByIdAndUserId(habit.getTemplateId(), userId)
+                .orElseThrow(() -> new IllegalArgumentException("Tracker template not found."));
+        if (!Boolean.TRUE.equals(template.getIsActive())) {
+            throw new IllegalStateException("Archived tracker versions are immutable.");
+        }
+        boolean next = !Boolean.TRUE.equals(habit.getNoExcuse());
+        habit.setNoExcuse(next);
+        habitRepo.save(habit);
+        dirtyTracker.markDirty(userId);
+        return next;
     }
 
     @Transactional
@@ -300,6 +373,7 @@ public class TrackerService {
                     .category(in.category().trim().toUpperCase())
                     .name(in.name().trim())
                     .sortOrder(i)
+                    .noExcuse(Boolean.TRUE.equals(in.noExcuse()))
                     .build());
         }
         return habitRepo.saveAll(habits);

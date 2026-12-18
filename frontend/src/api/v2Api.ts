@@ -3,6 +3,7 @@ import { api } from './client';
 export interface HabitInput {
   category: string;
   name: string;
+  noExcuse?: boolean;
 }
 
 export interface HabitRow {
@@ -10,6 +11,8 @@ export interface HabitRow {
   category: string;
   name: string;
   sortOrder: number;
+  noExcuse: boolean;
+  brokenWarning: boolean;
   checks: Record<string, boolean>;
   doneDays: number;
   totalDays: number;
@@ -34,6 +37,12 @@ export interface WeekViewResponse {
   overallPct: number;
   todayDone: number;
   totalHabits: number;
+  brokenNoExcuseHabits: string[];
+}
+
+export interface NoExcuseStatusResponse {
+  redWarning: boolean;
+  brokenHabits: string[];
 }
 
 export interface RuleItem {
@@ -95,6 +104,10 @@ export const trackerApi = {
     api.post<TemplateSummary>('/tracker/fork', { title, habits }).then(r => r.data),
   toggle: (habitId: string, logDate: string) =>
     api.put<{ completed: boolean }>('/tracker/toggle', { habitId, logDate }).then(r => r.data),
+  getNoExcuseStatus: () =>
+    api.get<NoExcuseStatusResponse>('/tracker/no-excuse-status').then(r => r.data),
+  toggleNoExcuse: (habitId: string) =>
+    api.patch<{ noExcuse: boolean }>(`/tracker/habits/${habitId}/no-excuse`).then(r => r.data),
   getRules: () => api.get<RuleItem[]>('/tracker/rules').then(r => r.data),
   saveRules: (rules: RuleItem[]) => api.put<RuleItem[]>('/tracker/rules', { rules }).then(r => r.data),
   deleteTemplate: (templateId: string) => api.delete<void>(`/tracker/${templateId}`).then(r => r.data),
@@ -135,6 +148,13 @@ export interface TaskCategory {
   doneTasks: number;
 }
 
+export interface TaskSubtask {
+  id: string;
+  title: string;
+  done: boolean;
+  sortOrder: number;
+}
+
 export interface TaskItem {
   id: string;
   categoryId: string;
@@ -157,6 +177,8 @@ export interface TaskItem {
   createdAt: string;
   overdue: boolean;
   allowedUnderGate: boolean;
+  allowReschedule: boolean;
+  subtasks: TaskSubtask[];
 }
 
 export interface TaskGateStatus {
@@ -193,6 +215,7 @@ export const tasksApi = {
     priority: TaskPriority;
     deadline: string;
     estimatedMinutes: number;
+    allowReschedule?: boolean;
   }) => api.post<TaskItem>('/tasks', payload).then(r => r.data),
   startTask: (taskId: string) => api.post<TaskItem>(`/tasks/${taskId}/start`).then(r => r.data),
   pauseTask: (taskId: string, reason?: string) =>
@@ -201,5 +224,21 @@ export const tasksApi = {
   parkTask: (taskId: string) => api.post<TaskItem>(`/tasks/${taskId}/park`).then(r => r.data),
   completeTask: (taskId: string, note?: string) =>
     api.post<TaskItem>(`/tasks/${taskId}/complete`, { note }).then(r => r.data),
+  updateTask: (
+    taskId: string,
+    payload: {
+      categoryId: string;
+      title: string;
+      priority: TaskPriority;
+      deadline: string;
+      estimatedMinutes: number;
+    }
+  ) => api.put<TaskItem>(`/tasks/${taskId}`, payload).then(r => r.data),
+  addSubtask: (taskId: string, title: string) =>
+    api.post<TaskItem>(`/tasks/${taskId}/subtasks`, { title }).then(r => r.data),
+  toggleSubtask: (subtaskId: string) =>
+    api.patch<TaskItem>(`/tasks/subtasks/${subtaskId}/toggle`).then(r => r.data),
+  deleteSubtask: (subtaskId: string) =>
+    api.delete<TaskItem>(`/tasks/subtasks/${subtaskId}`).then(r => r.data),
   deleteTask: (taskId: string) => api.delete<void>(`/tasks/${taskId}`).then(r => r.data),
 };

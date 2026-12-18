@@ -34,12 +34,34 @@ public class TaskDtos {
             @NotNull(message = "Deadline is required") OffsetDateTime deadline,
             @NotNull(message = "Estimated minutes is required")
             @Min(value = 1, message = "Estimated minutes must be at least 1")
-            Integer estimatedMinutes
+            Integer estimatedMinutes,
+            Boolean allowReschedule
     ) {}
 
     public record PauseTaskRequest(String reason) {}
 
     public record CompleteTaskRequest(String note) {}
+
+    public record UpdateTaskRequest(
+            @NotNull(message = "Category is required") UUID categoryId,
+            @NotBlank(message = "Task title is required") String title,
+            @NotNull(message = "Priority is required") Priority priority,
+            @NotNull(message = "Deadline is required") OffsetDateTime deadline,
+            @NotNull(message = "Estimated minutes is required")
+            @Min(value = 1, message = "Estimated minutes must be at least 1")
+            Integer estimatedMinutes
+    ) {}
+
+    public record CreateSubtaskRequest(
+            @NotBlank(message = "Subtask title is required") String title
+    ) {}
+
+    public record SubtaskResponse(
+            UUID id,
+            String title,
+            boolean done,
+            int sortOrder
+    ) {}
 
     public record TaskResponse(
             UUID id,
@@ -62,7 +84,9 @@ public class TaskDtos {
             boolean completedLate,
             OffsetDateTime createdAt,
             boolean overdue,
-            boolean allowedUnderGate
+            boolean allowedUnderGate,
+            boolean allowReschedule,
+            List<SubtaskResponse> subtasks
     ) {}
 
     public record GateStatusResponse(

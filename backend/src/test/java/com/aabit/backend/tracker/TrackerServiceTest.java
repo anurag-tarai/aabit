@@ -72,7 +72,7 @@ class TrackerServiceTest {
         when(habitRepo.saveAll(any())).thenAnswer(inv -> inv.getArgument(0));
 
         TemplateSummary res = service.forkActiveTracker(userId, new CreateTrackerRequest(
-                "Arc 1", List.of(new HabitInput("CHARACTER", "10:30 Lock"))));
+                "Arc 1", List.of(new HabitInput("CHARACTER", "10:30 Lock", true))));
 
         assertEquals(2, res.version());
         assertEquals(lineageId, res.lineageId());

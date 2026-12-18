@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/aabit
+    username: postgres
+    password: Admin@123
+
+  mail:
+    username: local
+    password: local
+
+aabit:
+  auth:
+    jwt-secret: bG9jYWxEZXYyNTZCaXRTZWNyZXRLZXlGb3JBYWJpdFRlc3Rpbmc=

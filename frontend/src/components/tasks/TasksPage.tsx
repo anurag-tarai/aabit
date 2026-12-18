@@ -92,6 +92,7 @@ export const TasksPage = () => {
 
   // Modals
   const [showAdd, setShowAdd] = useState(false);
+  const [editingTask, setEditingTask] = useState<TaskItem | null>(null);
   const [showCat, setShowCat] = useState(false);
   const [showComplete, setShowComplete] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -103,6 +104,7 @@ export const TasksPage = () => {
   const [tPri, setTPri] = useState<TaskPriority>('MEDIUM');
   const [tDueDate, setTDueDate] = useState(() => toLocalDateAndTime(Date.now() + 24 * 3600000).date);
   const [tDueTime, setTDueTime] = useState(() => toLocalDateAndTime(Date.now() + 24 * 3600000).time);
+  const [tAllowReschedule, setTAllowReschedule] = useState(false);
   const [showClockPicker, setShowClockPicker] = useState(false);
 
   // New Category form
@@ -202,6 +204,7 @@ export const TasksPage = () => {
       setShowCat(true);
       return;
     }
+    setEditingTask(null);
     setTTitle('');
     setTCat(selectedCat !== 'all' ? selectedCat : categories[0].id);
     setTEst(45);
@@ -209,6 +212,20 @@ export const TasksPage = () => {
     const nextDue = toLocalDateAndTime(Date.now() + 24 * 3600000);
     setTDueDate(nextDue.date);
     setTDueTime(nextDue.time);
+    setTAllowReschedule(false);
+    setShowAdd(true);
+  };
+
+  const openEditTaskModal = (task: TaskItem) => {
+    setEditingTask(task);
+    setTTitle(task.title);
+    setTCat(task.categoryId);
+    setTEst(task.estimatedMinutes);
+    setTPri(task.priority);
+    const due = toLocalDateAndTime(new Date(task.deadline).getTime());
+    setTDueDate(due.date);
+    setTDueTime(due.time);
+    setTAllowReschedule(task.allowReschedule);
     setShowAdd(true);
   };
 
@@ -238,18 +255,57 @@ export const TasksPage = () => {
     }
   };
 
-  const handleCreateTask = async () => {
+  const handleSaveTask = async () => {
     if (!tTitle.trim() || !tCat || !tDueDate || !tDueTime || busy) return;
     setBusy(true);
     try {
-      await tasksApi.createTask({
+      const payload = {
         categoryId: tCat,
         title: tTitle.trim(),
         priority: tPri,
         deadline: new Date(`${tDueDate}T${tDueTime}:00`).toISOString(),
         estimatedMinutes: Math.max(1, Number(tEst) || 30),
-      });
+      };
+      if (editingTask) {
+        await tasksApi.updateTask(editingTask.id, payload);
+      } else {
+        await tasksApi.createTask({ ...payload, allowReschedule: tAllowReschedule });
+      }
       setShowAdd(false);
+      setEditingTask(null);
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAddSubtask = async (taskId: string, title: string) => {
+    if (!title.trim() || busy) return;
+    setBusy(true);
+    try {
+      await tasksApi.addSubtask(taskId, title.trim());
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleSubtask = async (subtaskId: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await tasksApi.toggleSubtask(subtaskId);
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteSubtask = async (subtaskId: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await tasksApi.deleteSubtask(subtaskId);
       await load();
     } finally {
       setBusy(false);
@@ -463,7 +519,7 @@ export const TasksPage = () => {
                 done={c.doneTasks}
                 total={c.totalTasks}
                 onClick={() => setSelectedCat(c.id)}
-                onDelete={gate?.locked ? undefined : () => handleDeleteCategory(c.id)}
+                onDelete={gate?.locked || c.totalTasks > 0 ? undefined : () => handleDeleteCategory(c.id)}
               />
             ))}
           </div>
@@ -520,7 +576,11 @@ export const TasksPage = () => {
                         nowMs={nowMs}
                         hasOtherRunning={Boolean(runningTask && runningTask.id !== t.id)}
                         onStart={() => handleStart(t.id)}
+                        onEdit={() => openEditTaskModal(t)}
                         onDelete={() => handleDeleteTask(t.id)}
+                        onAddSubtask={(title) => handleAddSubtask(t.id, title)}
+                        onToggleSubtask={handleToggleSubtask}
+                        onDeleteSubtask={handleDeleteSubtask}
                       />
                     ))}
                   </div>
@@ -542,6 +602,7 @@ export const TasksPage = () => {
             onPause={handlePause}
             onResume={handleResume}
             onPark={handlePark}
+            onToggleSubtask={handleToggleSubtask}
             onSubmitClick={() => {
               setDoneNote('');
               setShowComplete(true);
@@ -550,15 +611,21 @@ export const TasksPage = () => {
         </aside>
       </div>
 
-      {/* Add Task Modal */}
+      {/* Add / Edit Task Modal */}
       {showAdd && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
           <div className="pd-pod w-full max-w-lg p-5 space-y-3">
             <div className="flex justify-between items-center">
               <div className="font-mono text-xs font-bold uppercase tracking-wider text-[#FF471A]">
-                New Task
+                {editingTask ? 'Edit Task' : 'New Task'}
               </div>
-              <button onClick={() => setShowAdd(false)} className="pd-pusher px-2.5 py-1 rounded text-xs font-mono">
+              <button
+                onClick={() => {
+                  setShowAdd(false);
+                  setEditingTask(null);
+                }}
+                className="pd-pusher px-2.5 py-1 rounded text-xs font-mono"
+              >
                 Close
               </button>
             </div>
@@ -617,51 +684,76 @@ export const TasksPage = () => {
             </div>
             <div>
               <label className="block text-[11px] font-mono text-[#8B92A0] mb-1">DEADLINE</label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <CustomDatePicker
-                  value={tDueDate}
-                  onChange={setTDueDate}
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowClockPicker(true)}
-                  className="flex items-center justify-between w-full p-2 bg-neutral-900 border border-neutral-800 rounded hover:border-[#FF471A]/60 transition-colors"
-                >
-                  <span className="text-xs font-mono text-neutral-200">{fmt12h(tDueTime)}</span>
-                  <Clock size={14} className="text-[#FF471A]" />
-                </button>
-              </div>
-              <div className="flex gap-1.5 mt-1.5 text-[10px] font-mono">
-                {[
-                  ['+2h', 2],
-                  ['Tomorrow', 24],
-                  ['+3d', 72],
-                  ['+1w', 168],
-                ].map(([lbl, hrs]) => (
-                  <button
-                    key={lbl}
-                    type="button"
-                    onClick={() => {
-                      const d = toLocalDateAndTime(Date.now() + Number(hrs) * 3600000);
-                      setTDueDate(d.date);
-                      setTDueTime(d.time);
-                    }}
-                    className="pd-pusher px-2 py-0.5 rounded"
-                  >
-                    {lbl}
-                  </button>
-                ))}
-              </div>
+              {(() => {
+                const canEditDeadline = !editingTask || (editingTask.allowReschedule && !editingTask.overdue && !gate?.locked);
+                return (
+                  <>
+                    <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2 ${!canEditDeadline ? 'opacity-50 pointer-events-none' : ''}`}>
+                      <CustomDatePicker
+                        value={tDueDate}
+                        onChange={setTDueDate}
+                        required
+                      />
+                      <button
+                        type="button"
+                        disabled={!canEditDeadline}
+                        onClick={() => setShowClockPicker(true)}
+                        className="flex items-center justify-between w-full p-2 bg-neutral-900 border border-neutral-800 rounded hover:border-[#FF471A]/60 transition-colors"
+                      >
+                        <span className="text-xs font-mono text-neutral-200">{fmt12h(tDueTime)}</span>
+                        <Clock size={14} className="text-[#FF471A]" />
+                      </button>
+                    </div>
+                    {canEditDeadline ? (
+                      <div className="flex gap-1.5 mt-1.5 text-[10px] font-mono">
+                        {[
+                          ['+2h', 2],
+                          ['Tomorrow', 24],
+                          ['+3d', 72],
+                          ['+1w', 168],
+                        ].map(([lbl, hrs]) => (
+                          <button
+                            key={lbl}
+                            type="button"
+                            onClick={() => {
+                              const d = toLocalDateAndTime(Date.now() + Number(hrs) * 3600000);
+                              setTDueDate(d.date);
+                              setTDueTime(d.time);
+                            }}
+                            className="pd-pusher px-2 py-0.5 rounded"
+                          >
+                            {lbl}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-[11px] font-mono text-[#FF6B47] mt-1">
+                        🔒 Deadline locked ({!editingTask?.allowReschedule ? 'reschedule disabled for this task' : 'past deadline or system locked'}).
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </div>
+            {!editingTask && (
+              <label className="flex items-center gap-2 text-xs font-mono text-[#C4C9D4] cursor-pointer pt-0.5">
+                <input
+                  type="checkbox"
+                  checked={tAllowReschedule}
+                  onChange={(e) => setTAllowReschedule(e.target.checked)}
+                  className="accent-[#4ADE80]"
+                />
+                Allow reschedule (before deadline &amp; before lock)
+              </label>
+            )}
             {addWarning && <div className="text-[11px] text-[#FACC15]">⚠ {addWarning}</div>}
             <div className="flex justify-end pt-1">
               <button
                 disabled={busy}
-                onClick={handleCreateTask}
+                onClick={handleSaveTask}
                 className="pd-pusher-orange px-4 py-1.5 rounded text-xs font-mono font-bold uppercase disabled:opacity-50"
               >
-                Add Task
+                {editingTask ? 'Save Changes' : 'Add Task'}
               </button>
             </div>
           </div>
@@ -876,15 +968,25 @@ const TaskTicket = ({
   nowMs,
   hasOtherRunning,
   onStart,
+  onEdit,
   onDelete,
+  onAddSubtask,
+  onToggleSubtask,
+  onDeleteSubtask,
 }: {
   task: TaskItem;
   gate: TaskGateStatus | null;
   nowMs: number;
   hasOtherRunning: boolean;
   onStart: () => void;
+  onEdit: () => void;
   onDelete: () => void;
+  onAddSubtask: (title: string) => void;
+  onToggleSubtask: (subtaskId: string) => void;
+  onDeleteSubtask: (subtaskId: string) => void;
 }) => {
+  const [subOpen, setSubOpen] = useState(false);
+  const [subInput, setSubInput] = useState('');
   const dueMs = new Date(task.deadline).getTime();
   const leftMs = dueMs - nowMs;
   const overdue = leftMs < 0;
@@ -893,6 +995,8 @@ const TaskTicket = ({
   const mustDo = Boolean(gate?.locked && task.allowedUnderGate);
   const pri = PRI_META[task.priority];
   const focusSec = liveFocusSeconds(task, nowMs);
+  const subs = task.subtasks || [];
+  const subDone = subs.filter((s) => s.done).length;
 
   return (
     <div
@@ -931,7 +1035,65 @@ const TaskTicket = ({
           )}
           <span className="text-[#8B92A0]">⏱ est {task.estimatedMinutes}m</span>
           {focusSec > 0 && <span className="text-[#60A5FA]">focused {fmtClock(focusSec)}</span>}
+          <button
+            type="button"
+            onClick={() => setSubOpen((v) => !v)}
+            className="text-[#8B92A0] hover:text-[#ECEFF4]"
+          >
+            {subs.length ? `☑ ${subDone}/${subs.length} subtasks` : '+ subtask'}
+          </button>
         </div>
+
+        {subOpen && (
+          <div className="mt-2.5 pt-2 border-t border-[#262B35] space-y-1.5">
+            {subs.map((s) => (
+              <div key={s.id} className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={s.done}
+                  onChange={() => onToggleSubtask(s.id)}
+                  className="accent-[#4ADE80] cursor-pointer"
+                />
+                <span className={`flex-1 truncate ${s.done ? 'line-through text-[#6E7685]' : 'text-[#ECEFF4]'}`}>
+                  {s.title}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onDeleteSubtask(s.id)}
+                  className="text-[10px] font-mono text-[#5B6272] hover:text-[#FF6B47]"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+            <div className="flex gap-1.5 pt-0.5">
+              <input
+                value={subInput}
+                onChange={(e) => setSubInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && subInput.trim()) {
+                    onAddSubtask(subInput);
+                    setSubInput('');
+                  }
+                }}
+                placeholder="Add subtask..."
+                className="flex-1 dial-well px-2 py-1 text-xs text-[#ECEFF4] outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (subInput.trim()) {
+                    onAddSubtask(subInput);
+                    setSubInput('');
+                  }
+                }}
+                className="pd-pusher px-2.5 py-1 rounded text-[10px] font-mono font-bold"
+              >
+                Add
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="w-[112px] border-l border-dashed border-[#323744] flex flex-col items-center justify-center gap-1.5 p-2 flex-shrink-0">
@@ -946,14 +1108,24 @@ const TaskTicket = ({
             ▶ Start
           </button>
         )}
-        {!running && !gate?.locked && (
+        <div className="flex items-center gap-2">
           <button
-            onClick={onDelete}
-            className="text-[10px] font-mono text-[#5B6272] hover:text-[#FF6B47]"
+            type="button"
+            onClick={onEdit}
+            className="text-[10px] font-mono text-[#8B92A0] hover:text-[#ECEFF4]"
           >
-            delete
+            edit
           </button>
-        )}
+          {!running && !gate?.locked && (
+            <button
+              type="button"
+              onClick={onDelete}
+              className="text-[10px] font-mono text-[#5B6272] hover:text-[#FF6B47]"
+            >
+              delete
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -1044,6 +1216,7 @@ const FocusTimerPanel = ({
   onPause,
   onResume,
   onPark,
+  onToggleSubtask,
   onSubmitClick,
 }: {
   task: TaskItem | null;
@@ -1053,6 +1226,7 @@ const FocusTimerPanel = ({
   onPause: (reason?: string) => void;
   onResume: () => void;
   onPark: () => void;
+  onToggleSubtask: (subtaskId: string) => void;
   onSubmitClick: () => void;
 }) => {
   if (!task) {
@@ -1172,6 +1346,23 @@ const FocusTimerPanel = ({
 
       {task.isPaused && task.pauseReason && (
         <div className="text-[11px] font-mono text-[#FB923C]">Reason: {task.pauseReason}</div>
+      )}
+
+      {(task.subtasks?.length ?? 0) > 0 && (
+        <div className="dial-well p-2.5 space-y-1.5">
+          <div className="font-mono text-[9px] text-[#8B92A0] uppercase">Subtasks</div>
+          {task.subtasks.map((s) => (
+            <label key={s.id} className="flex items-center gap-2 text-xs cursor-pointer">
+              <input
+                type="checkbox"
+                checked={s.done}
+                onChange={() => onToggleSubtask(s.id)}
+                className="accent-[#4ADE80]"
+              />
+              <span className={s.done ? 'line-through text-[#6E7685]' : 'text-[#ECEFF4]'}>{s.title}</span>
+            </label>
+          ))}
+        </div>
       )}
 
       <div className="grid grid-cols-2 gap-2">

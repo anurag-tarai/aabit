@@ -15,7 +15,8 @@ public final class TrackerDtos {
 
     public record HabitInput(
             @NotBlank(message = "Category is required") String category,
-            @NotBlank(message = "Habit name is required") String name
+            @NotBlank(message = "Habit name is required") String name,
+            Boolean noExcuse
     ) {}
 
     public record CreateTrackerRequest(
@@ -42,6 +43,8 @@ public final class TrackerDtos {
             String category,
             String name,
             int sortOrder,
+            boolean noExcuse,
+            boolean brokenWarning,
             Map<String, Boolean> checks,
             int doneDays,
             int totalDays,
@@ -65,7 +68,13 @@ public final class TrackerDtos {
             List<HabitRowResponse> rows,
             int overallPct,
             int todayDone,
-            int totalHabits
+            int totalHabits,
+            List<String> brokenNoExcuseHabits
+    ) {}
+
+    public record NoExcuseStatusResponse(
+            boolean redWarning,
+            List<String> brokenHabits
     ) {}
 
     public record RuleResponse(
