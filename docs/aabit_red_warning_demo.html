@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Aabit — Global Red Warning Mode (No Hard Lock) Demo</title>
+<script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+<style>
+  body { font-family: ui-sans-serif, system-ui, sans-serif; background:#121419; color:#ECEFF4; transition: background .3s ease; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .pod { background:#1B1E25; border:1px solid #2A2F3A; border-radius:8px; box-shadow:0 6px 20px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.05); transition: border-color .3s, box-shadow .3s; }
+  .well { background:#121419; border:1px solid #242933; border-radius:6px; box-shadow: inset 0 1px 3px rgba(0,0,0,.38); transition: border-color .3s; }
+  .btn { background:#22262F; border:1px solid #323744; color:#ECEFF4; transition:.12s; }
+  .btn:hover { background:#282D38; border-color:#464D5E; }
+  .btn-orange { background:#FF471A; border:1px solid #FF5C33; color:#fff; } .btn-orange:hover{background:#F04016}
+  .btn-mint { background:rgba(74,222,128,.1); border:1px solid rgba(74,222,128,.5); color:#4ADE80; } .btn-mint:hover{background:rgba(74,222,128,.18)}
+  .tab { color:#8B92A0; border:1px solid transparent; }
+  .tab:hover{color:#ECEFF4}
+  .tab.on { background:#252933; color:#fff; border-color:#3B4252; box-shadow: inset 0 -2px 0 #FF471A; }
+
+  /* Global Red Warning Theme (No Lock — Full Access Preserved) */
+  body.red-alert {
+    background-color: #16090B;
+    background-image: radial-gradient(1200px 550px at 50% -10%, rgba(255, 59, 48, 0.25) 0%, rgba(110, 14, 18, 0.14) 45%, #12090B 100%);
+    background-attachment: fixed;
+  }
+  body.red-alert .pod {
+    border-color: rgba(255, 71, 26, 0.45);
+    box-shadow: 0 6px 24px rgba(255, 40, 20, 0.14), inset 0 1px 0 rgba(255, 90, 70, 0.12);
+  }
+  body.red-alert .well { border-color: rgba(255, 71, 26, 0.30); }
+  body.red-alert header { background: rgba(30, 11, 14, 0.94); border-bottom-color: rgba(255, 71, 26, 0.40); }
+
+  .chip-H { background:rgba(255,71,26,.14); border:1px solid rgba(255,71,26,.5); color:#FF6B47; }
+  .chip-M { background:rgba(250,204,21,.12); border:1px solid rgba(250,204,21,.45); color:#FACC15; }
+  .chip-L { background:rgba(148,163,184,.12); border:1px solid rgba(148,163,184,.35); color:#94A3B8; }
+  .hatch { background-image: repeating-linear-gradient(135deg, rgba(255,71,26,.11) 0 8px, transparent 8px 16px); }
+  @keyframes pulseRed { 0%,100%{box-shadow:0 0 0 0 rgba(255,71,26,.40)} 50%{box-shadow:0 0 0 7px rgba(255,71,26,0)} }
+  .pulse { animation:pulseRed 2s infinite; }
+  .meter-seg { height:8px; border-radius:2px; background:#2A2F3A; }
+</style>
+</head>
+<body class="min-h-screen antialiased">
+
+<header class="sticky top-0 z-30 bg-[#14171E]/95 backdrop-blur border-b border-[#262B35]">
+  <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <span class="px-2.5 py-1 rounded bg-[#121419] border border-[#2E3440] mono font-extrabold text-xs tracking-widest">AABIT</span>
+      <div id="nav" class="flex gap-1 bg-[#111318] p-1 rounded-md border border-[#252A34]"></div>
+    </div>
+    <div class="flex items-center gap-2 text-[11px] mono">
+      <span class="text-[#8B92A0]">WARNING DEMO</span>
+      <select id="scenario" onchange="setScenario(this.value)" class="bg-[#121419] border border-[#2C313D] rounded px-2.5 py-1 text-xs">
+        <option value="high">High overdue → Red Warning (No Lock)</option>
+        <option value="med">Medium &gt; 5 → Red Warning (No Lock)</option>
+        <option value="low">Low &gt; 10 → Red Warning (No Lock)</option>
+        <option value="clear">All clear → Normal Theme</option>
+      </select>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-4 py-5 space-y-4">
+  <div id="global-banner"></div>
+  <div id="view"></div>
+</main>
+
+<div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pod px-4 py-2 text-xs mono"></div>
+
+<script>
+let page = 'tasks';
+let scenario = 'high';
+let runningId = 1;
+
+const TASKS = [
+  { id: 1, title: 'Dalab ChatBot Ollama Implementation', cat: 'OFFICE LAB', color: '#4ADE80', pri: 'H', due: 'overdue 2h 58m', est: 45, spent: '6:11', over: true },
+  { id: 2, title: 'Review fraud alert investigation notes', cat: 'LIFE', color: '#2DD4BF', pri: 'M', due: 'overdue 2d', est: 60, spent: null, over: true },
+  { id: 3, title: 'Prepare Q2 architecture summary', cat: 'OFFICE LAB', color: '#4ADE80', pri: 'L', due: 'due in 2d', est: 30, spent: null, over: false },
+];
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.classList.add('hidden'), 2400);
+}
+
+function warningState() {
+  if (scenario === 'high') return { active: true, title: 'RED WARNING · 1 HIGH TASK PAST DEADLINE', detail: 'All pages & tasks stay unlocked, but Aabit stays in Red Warning mode until overdue HIGH tasks are finished.', pill: '1 overdue HIGH' };
+  if (scenario === 'med') return { active: true, title: 'RED WARNING · MEDIUM BACKLOG (6 / 5)', detail: 'All pages stay unlocked. Complete 2 medium tasks to clear the backlog warning.', pill: '6 pending MED' };
+  if (scenario === 'low') return { active: true, title: 'RED WARNING · LOW BACKLOG (11 / 10)', detail: 'All pages stay unlocked. Complete 2 low tasks to clear the backlog warning.', pill: '11 pending LOW' };
+  return { active: false };
+}
+
+function setScenario(v) { scenario = v; render(); }
+function setPage(p) { page = p; render(); }
+
+function render() {
+  const w = warningState();
+  document.body.classList.toggle('red-alert', w.active);
+
+  // Nav — ALL tabs always unlocked!
+  document.getElementById('nav').innerHTML = [
+    ['tasks', 'Tasks'],
+    ['tracker', 'Tracker'],
+    ['roadmaps', 'Roadmaps'],
+    ['journal', 'Journal'],
+  ].map(([k, lbl]) => `<button onclick="setPage('${k}')" class="tab ${page === k ? 'on' : ''} px-3 py-1.5 rounded text-xs mono font-bold uppercase">${lbl}</button>`).join('');
+
+  // Global Red Warning Banner across EVERY page
+  document.getElementById('global-banner').innerHTML = w.active
+    ? `<div class="rounded-lg border border-[#FF471A]/70 hatch bg-[#2A0D10]/90 px-4 py-3 flex flex-wrap items-center justify-between gap-3 pulse">
+        <div class="flex items-center gap-3 min-w-[220px]">
+          <span class="text-lg">⚠️</span>
+          <div>
+            <div class="mono text-xs font-extrabold tracking-widest text-[#FF6B47]">${w.title}</div>
+            <div class="text-xs text-[#FFD4CC] mt-0.5">${w.detail}</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-[#FF471A]/20 border border-[#FF471A]/50 mono text-[10px] font-bold text-[#FF6B47]">${w.pill}</span>
+          ${page !== 'tasks' ? `<button onclick="setPage('tasks')" class="btn-orange px-3 py-1 rounded text-[11px] mono font-bold uppercase">Go to Tasks</button>` : ''}
+        </div>
+      </div>`
+    : `<div class="pod px-4 py-2.5 flex items-center gap-3 text-xs">
+        <span class="w-2 h-2 rounded-full bg-[#4ADE80]"></span>
+        <span class="mono text-[#4ADE80] font-bold">ALL CLEAR</span>
+        <span class="text-[#8B92A0]">No overdue high tasks · Medium ≤ 5 · Low ≤ 10. Normal theme active.</span>
+      </div>`;
+
+  const view = document.getElementById('view');
+  if (page === 'tasks') view.innerHTML = renderTasks(w);
+  else if (page === 'tracker') view.innerHTML = renderTracker();
+  else if (page === 'roadmaps') view.innerHTML = renderRoadmaps();
+  else view.innerHTML = renderJournal();
+}
+
+function renderTasks(w) {
+  const medCount = scenario === 'med' ? 6 : 1;
+  const lowCount = scenario === 'low' ? 11 : 1;
+  const highOver = scenario === 'high' ? 1 : 0;
+
+  return `<div class="grid grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)_320px] gap-4 items-start">
+    <aside class="space-y-4">
+      <div class="pod p-3.5 space-y-3">
+        <div class="mono text-[10px] font-bold tracking-widest text-[#8B92A0]">WARNING METERS</div>
+        <div>
+          <div class="flex justify-between text-xs"><span class="chip-H px-1.5 rounded mono text-[10px] font-bold">HIGH</span><span class="mono ${highOver ? 'text-[#FF6B47] font-bold' : 'text-[#8B92A0]'}">${highOver} overdue / 1 open</span></div>
+          <div class="text-[10px] text-[#5B6272] mt-1">Any overdue → red warning</div>
+        </div>
+        <div>
+          <div class="flex justify-between text-xs"><span class="chip-M px-1.5 rounded mono text-[10px] font-bold">MED</span><span class="mono ${medCount > 5 ? 'text-[#FF6B47] font-bold' : 'text-[#8B92A0]'}">${medCount} / 5</span></div>
+          <div class="flex gap-[3px] mt-1.5">${Array.from({length:6}).map((_,i)=>`<span class="meter-seg flex-1" style="background:${i<Math.min(medCount,6)?(medCount>5?'#FF471A':'#FACC15'):'#2A2F3A'}"></span>`).join('')}</div>
+          <div class="text-[10px] text-[#5B6272] mt-1">Over 5 → red warning</div>
+        </div>
+        <div>
+          <div class="flex justify-between text-xs"><span class="chip-L px-1.5 rounded mono text-[10px] font-bold">LOW</span><span class="mono ${lowCount > 10 ? 'text-[#FF6B47] font-bold' : 'text-[#8B92A0]'}">${lowCount} / 10</span></div>
+          <div class="flex gap-[2px] mt-1.5">${Array.from({length:11}).map((_,i)=>`<span class="meter-seg flex-1" style="background:${i<Math.min(lowCount,11)?(lowCount>10?'#FF471A':'#94A3B8'):'#2A2F3A'}"></span>`).join('')}</div>
+          <div class="text-[10px] text-[#5B6272] mt-1">Over 10 → red warning</div>
+        </div>
+      </div>
+      <div class="pod p-3 space-y-1.5">
+        <div class="mono text-[10px] font-bold tracking-widest text-[#8B92A0] px-1">CATEGORIES</div>
+        <div class="px-2.5 py-2 rounded bg-[#252933] border border-[#3B4252] text-xs flex justify-between"><span>All tasks</span><span class="mono text-[10px] text-[#8B92A0]">4/7</span></div>
+        <div class="px-2.5 py-2 rounded text-xs flex justify-between"><span>OFFICE LAB</span><span class="mono text-[10px] text-[#8B92A0]">3/5</span></div>
+        <div class="px-2.5 py-2 rounded text-xs flex justify-between"><span>LIFE</span><span class="mono text-[10px] text-[#8B92A0]">1/2</span></div>
+      </div>
+    </aside>
+
+    <section class="space-y-2.5">
+      <div class="flex justify-between items-center">
+        <div class="flex gap-1 bg-[#111318] p-1 rounded-md border border-[#252A34]">
+          <button class="tab on px-3 py-1.5 rounded text-xs mono font-bold uppercase">Queue · 3</button>
+          <button class="tab px-3 py-1.5 rounded text-xs mono font-bold uppercase">Done log · 4</button>
+        </div>
+        <button onclick="toast('New Task modal (unlocked)')" class="btn-orange px-3.5 py-1.5 rounded text-xs mono font-bold uppercase">+ New task</button>
+      </div>
+      <div class="mono text-[10px] font-bold tracking-widest text-[#FF6B47] pt-1">OVERDUE &amp; ACTIVE (ALL STARTABLE — NO LOCK)</div>
+      ${TASKS.map(t => {
+        const isRun = runningId === t.id;
+        return `<div class="pod flex items-stretch overflow-hidden ${t.pri==='H' && t.over && w.active ? 'border-[#FF471A]/75' : ''}">
+          <div class="w-1.5" style="background:${t.pri==='H'?'#FF471A':t.pri==='M'?'#FACC15':'#94A3B8'}"></div>
+          <div class="flex-1 min-w-0 px-3.5 py-3">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="chip-${t.pri} px-1.5 rounded mono text-[10px] font-bold">${t.pri==='H'?'HIGH':t.pri==='M'?'MEDIUM':'LOW'}</span>
+              <span class="text-[10px] mono text-[#8B92A0]">● ${t.cat}</span>
+              ${t.pri==='H' && t.over && w.active ? `<span class="text-[10px] mono font-bold text-[#FF6B47]">⚠ TRIGGERS RED WARNING</span>` : ''}
+            </div>
+            <div class="text-sm font-semibold truncate">${t.title}</div>
+            <div class="flex gap-4 mt-1 text-[11px] mono">
+              <span class="${t.over?'text-[#FF6B47] font-bold':'text-[#8B92A0]'}">${t.due}</span>
+              <span class="text-[#8B92A0]">⏱ est ${t.est}m</span>
+              ${t.spent ? `<span class="text-[#60A5FA]">focused ${t.spent}</span>` : ''}
+            </div>
+          </div>
+          <div class="w-[112px] border-l border-dashed border-[#323744] flex flex-col items-center justify-center gap-1.5 p-2">
+            ${isRun
+              ? `<span class="mono text-[10px] text-[#4ADE80] font-bold">● RUNNING</span>`
+              : `<button onclick="runningId=${t.id};render();toast('Started without lock!')" class="btn-mint px-3 py-1.5 rounded text-[11px] mono font-bold uppercase w-full">▶ Start</button>`}
+            <span class="text-[10px] mono text-[#8B92A0]">edit</span>
+          </div>
+        </div>`;
+      }).join('')}
+    </section>
+
+    <aside class="pod p-4 space-y-3">
+      <div class="flex justify-between items-center">
+        <div class="mono text-[10px] font-bold tracking-widest text-[#4ADE80]">● FOCUSING</div>
+        <span class="chip-H px-1.5 rounded mono text-[10px] font-bold">HIGH</span>
+      </div>
+      <div class="text-sm font-semibold">${TASKS.find(x=>x.id===runningId).title}</div>
+      <div class="mx-auto w-36 h-36 rounded-full well flex flex-col items-center justify-center border-4 border-[#242933]">
+        <div class="mono text-3xl font-bold">6:11</div>
+        <div class="mono text-[10px] text-[#8B92A0]">of 45m est</div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="toast('Paused')" class="btn px-3 py-2 rounded text-xs mono font-bold uppercase">⏸ Pause</button>
+        <button onclick="toast('Parked')" class="btn px-3 py-2 rounded text-xs mono font-bold uppercase">⏏ Park</button>
+      </div>
+      <button onclick="toast('Submitted!')" class="btn-mint w-full px-3 py-2.5 rounded text-xs mono font-bold uppercase">✓ Submit as completed</button>
+    </aside>
+  </div>`;
+}
+
+function renderTracker() {
+  return `<div class="pod p-5 space-y-4">
+    <div class="flex justify-between items-center">
+      <div>
+        <div class="mono text-xs font-bold">DAILY ANALOG HABIT MATRIX · ACCESSIBLE EVEN DURING RED WARNING</div>
+        <div class="text-xs text-[#8B92A0]">All pods and wells glow red to remind you, while your habit check-ins stay 100% usable.</div>
+      </div>
+      <button onclick="toast('Habit toggled!')" class="btn-mint px-3 py-1.5 rounded text-xs mono font-bold">ON</button>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div class="well p-4"><div class="mono text-[10px] text-[#8B92A0]">TODAY'S HABITS</div><div class="mono text-2xl font-bold text-[#4ADE80] mt-1">3 / 4</div></div>
+      <div class="well p-4"><div class="mono text-[10px] text-[#8B92A0]">CONSISTENCY</div><div class="mono text-2xl font-bold text-[#4ADE80] mt-1">82%</div></div>
+      <div class="well p-4"><div class="mono text-[10px] text-[#8B92A0]">25-MIN TIMER</div><div class="mono text-2xl font-bold text-[#FF471A] mt-1">25:00</div></div>
+    </div>
+  </div>`;
+}
+
+function renderRoadmaps() {
+  return `<div class="pod p-5 space-y-3">
+    <div class="mono text-xs font-bold">ROADMAPS STUDIO · ACCESSIBLE EVEN DURING RED WARNING</div>
+    <div class="well p-4 text-xs text-[#C4C9D4]">You can still study your active roadmap while the global red warning banner reminds you to clear overdue tasks.</div>
+  </div>`;
+}
+
+function renderJournal() {
+  return `<div class="pod p-5 space-y-3">
+    <div class="mono text-xs font-bold">ENCRYPTED JOURNAL · ACCESSIBLE EVEN DURING RED WARNING</div>
+    <div class="well p-4 text-xs text-[#C4C9D4]">Journal entries remain accessible without hard locks — only the red warning theme persists across the app.</div>
+  </div>`;
+}
+
+render();
+</script>
+</body>
+</html>

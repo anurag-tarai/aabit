@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { Activity, Settings, Menu, CheckSquare, Compass, ListTodo, Lock } from 'lucide-react';
+import { Activity, Settings, Menu, CheckSquare, Compass, ListTodo, AlertTriangle, ArrowUpRight } from 'lucide-react';
 import { tasksApi, trackerApi, type NoExcuseStatusResponse, type TaskGateStatus } from '../../api/v2Api';
-import { showErrorToast } from '../../utils/toast';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Position { x: number; y: number }
@@ -167,34 +166,25 @@ const FloatingDock = ({ gate }: { gate: TaskGateStatus | null }) => {
           {/* Nav items */}
           <div className="px-2">
             {navItems.map(({ path, icon: Icon, label }) => {
-              const isLockedItem = Boolean(gate?.locked && path !== '/tasks');
+              const showAlertDot = Boolean(gate?.locked && path === '/tasks');
               return (
                 <button
                   key={path}
                   onClick={() => {
-                    if (isLockedItem) {
-                      showErrorToast(gate?.message || 'Aabit is locked until gate tasks are cleared.');
-                      navigate('/tasks');
-                      setExpanded(false);
-                      return;
-                    }
                     navigate(path);
                     setExpanded(false);
                   }}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors mb-0.5 ${
-                    isLockedItem
-                      ? 'text-neutral-600 cursor-not-allowed opacity-60'
-                      : isActive(path)
+                  className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors mb-0.5 ${
+                    isActive(path)
                       ? 'bg-neutral-800 text-white font-semibold'
                       : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
                   }`}
                 >
-                  {isLockedItem ? (
-                    <Lock size={13} className="flex-shrink-0 text-[#FF6B47]" />
-                  ) : (
+                  <span className="flex items-center gap-2.5 min-w-0">
                     <Icon size={13} className="flex-shrink-0" />
-                  )}
-                  <span className="truncate">{label}</span>
+                    <span className="truncate">{label}</span>
+                  </span>
+                  {showAlertDot && <span className="w-1.5 h-1.5 rounded-full bg-[#FF471A] flex-shrink-0" />}
                 </button>
               );
             })}
@@ -227,7 +217,6 @@ const FloatingDock = ({ gate }: { gate: TaskGateStatus | null }) => {
 // ─── Layout ───────────────────────────────────────────────────────────────────
 export const MainLayout = () => {
   const [gate, setGate] = useState<TaskGateStatus | null>(null);
-  const [gateReady, setGateReady] = useState(false);
   const [noExcuse, setNoExcuse] = useState<NoExcuseStatusResponse | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -237,16 +226,9 @@ export const MainLayout = () => {
     const checkGate = () => {
       tasksApi.getGateStatus()
         .then((g) => {
-          if (!active) return;
-          setGate(g);
-          setGateReady(true);
-          if (g.locked && location.pathname !== '/tasks') {
-            navigate('/tasks', { replace: true });
-          }
+          if (active) setGate(g);
         })
-        .catch(() => {
-          if (active) setGateReady(true);
-        });
+        .catch(() => {});
     };
     const checkNoExcuse = () => {
       trackerApi.getNoExcuseStatus()
@@ -263,10 +245,8 @@ export const MainLayout = () => {
       const custom = e as CustomEvent<TaskGateStatus>;
       if (custom.detail) setGate(custom.detail);
     };
-    const onGateLocked = () => checkGate();
     const onNoExcuseUpdate = () => checkNoExcuse();
     window.addEventListener('aabit-gate-updated', onGateUpdate);
-    window.addEventListener('aabit-gate-locked', onGateLocked);
     window.addEventListener('aabit-no-excuse-updated', onNoExcuseUpdate);
     const interval = setInterval(() => {
       checkGate();
@@ -276,47 +256,65 @@ export const MainLayout = () => {
       active = false;
       clearInterval(interval);
       window.removeEventListener('aabit-gate-updated', onGateUpdate);
-      window.removeEventListener('aabit-gate-locked', onGateLocked);
       window.removeEventListener('aabit-no-excuse-updated', onNoExcuseUpdate);
     };
-  }, [location.pathname, navigate]);
+  }, [location.pathname]);
 
-  const shouldHoldOutlet = !gateReady && location.pathname !== '/tasks';
-  const blockedByGate = Boolean(gate?.locked && location.pathname !== '/tasks');
-  const redAlert = Boolean(noExcuse?.redWarning);
+  const taskWarn = Boolean(gate?.locked);
+  const habitWarn = Boolean(noExcuse?.redWarning);
+  const redAlert = taskWarn || habitWarn;
 
   return (
     <div className={`min-h-screen bg-[#121419] text-[#ECEFF4] font-sans selection:bg-[#252933] selection:text-white transition-colors duration-300 ${redAlert ? 'aabit-red-alert' : ''}`}>
       <FloatingDock gate={gate} />
       <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 md:px-6 py-4 md:py-6">
         {redAlert && (
-          <div className="mb-4 rounded-lg border border-[#FF471A]/70 bg-[#2A0D10]/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-[0_0_24px_rgba(255,71,26,0.2)]">
-            <div className="flex items-center gap-2.5 text-xs">
-              <span className="font-mono font-extrabold text-[#FF6B47] tracking-wider">
-                ⚠ NO-EXCUSE STREAK BROKEN
-              </span>
-              <span className="text-[#FFD4CC]">
-                {noExcuse?.brokenHabits.join(', ')} — Complete today on Tracker to restore normal theme.
-              </span>
+          <div className="mb-4 rounded-lg border border-[#FF471A]/70 bg-[#2A0D10]/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-[0_0_24px_rgba(255,71,26,0.2)]">
+            <div className="flex items-start sm:items-center gap-2.5 text-xs">
+              <AlertTriangle size={15} className="text-[#FF6B47] flex-shrink-0 mt-0.5 sm:mt-0" />
+              <div className="space-y-0.5">
+                {taskWarn && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-extrabold text-[#FF6B47] tracking-wider uppercase">
+                      Red Warning
+                    </span>
+                    <span className="text-[#FFD4CC]">{gate?.message}</span>
+                  </div>
+                )}
+                {habitWarn && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-extrabold text-[#FF6B47] tracking-wider uppercase">
+                      No-Excuse Streak Broken
+                    </span>
+                    <span className="text-[#FFD4CC]">
+                      {noExcuse?.brokenHabits.join(', ')} — Complete today on Tracker to restore normal theme.
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
-            {location.pathname !== '/' && location.pathname !== '/tracker' && !gate?.locked && (
-              <button
-                onClick={() => navigate('/')}
-                className="px-2.5 py-1 rounded bg-[#FF471A] text-white font-mono text-[10px] font-bold uppercase"
-              >
-                Go to Tracker
-              </button>
-            )}
+            <div className="flex items-center gap-2">
+              {taskWarn && location.pathname !== '/tasks' && (
+                <button
+                  onClick={() => navigate('/tasks')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#FF471A] text-white font-mono text-[10px] font-bold uppercase"
+                >
+                  Tasks <ArrowUpRight size={12} />
+                </button>
+              )}
+              {habitWarn && location.pathname !== '/' && location.pathname !== '/tracker' && (
+                <button
+                  onClick={() => navigate('/')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#FF471A] text-white font-mono text-[10px] font-bold uppercase"
+                >
+                  Tracker <ArrowUpRight size={12} />
+                </button>
+              )}
+            </div>
           </div>
         )}
         <main className="w-full animate-in fade-in slide-in-from-bottom-2 duration-300">
-          {shouldHoldOutlet || blockedByGate ? (
-            <div className="pd-pod p-6 text-center font-mono text-xs text-[#8B92A0]">
-              Checking task gate status...
-            </div>
-          ) : (
-            <Outlet />
-          )}
+          <Outlet />
         </main>
       </div>
     </div>

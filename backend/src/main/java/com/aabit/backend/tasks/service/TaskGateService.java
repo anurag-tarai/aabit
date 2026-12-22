@@ -65,7 +65,7 @@ public class TaskGateService {
                     LOW_THRESHOLD,
                     overdueHigh,
                     0,
-                    "Aabit locked: finish " + overdueHigh + " overdue HIGH priority task(s) to unlock."
+                    "Red warning: " + overdueHigh + " overdue HIGH priority task(s)."
             );
         }
 
@@ -83,8 +83,8 @@ public class TaskGateService {
                     LOW_THRESHOLD,
                     DEBT_COMPLETIONS_REQUIRED,
                     medProgress,
-                    "Medium debt: " + pendingMedium + " pending (limit " + MEDIUM_THRESHOLD + "). Complete "
-                            + (DEBT_COMPLETIONS_REQUIRED - medProgress) + " medium task(s) to unlock."
+                    "Medium backlog warning: " + pendingMedium + " pending (limit " + MEDIUM_THRESHOLD + "). Complete "
+                            + (DEBT_COMPLETIONS_REQUIRED - medProgress) + " medium task(s) to clear."
             );
         }
 
@@ -102,8 +102,8 @@ public class TaskGateService {
                     LOW_THRESHOLD,
                     DEBT_COMPLETIONS_REQUIRED,
                     lowProgress,
-                    "Low debt: " + pendingLow + " pending (limit " + LOW_THRESHOLD + "). Complete "
-                            + (DEBT_COMPLETIONS_REQUIRED - lowProgress) + " low task(s) to unlock."
+                    "Low backlog warning: " + pendingLow + " pending (limit " + LOW_THRESHOLD + "). Complete "
+                            + (DEBT_COMPLETIONS_REQUIRED - lowProgress) + " low task(s) to clear."
             );
         }
 
@@ -123,14 +123,7 @@ public class TaskGateService {
     }
 
     public boolean isTaskAllowedUnderGate(TaskItem task, GateStatusResponse gate, OffsetDateTime now) {
-        if (task.getStatus() == Status.DONE) return false;
-        if (!gate.locked()) return true;
-        return switch (gate.gateType()) {
-            case HIGH_OVERDUE -> task.getPriority() == Priority.HIGH && task.getDeadline().isBefore(now);
-            case MEDIUM_DEBT -> task.getPriority() == Priority.MEDIUM;
-            case LOW_DEBT -> task.getPriority() == Priority.LOW;
-            case NONE -> true;
-        };
+        return task.getStatus() != Status.DONE;
     }
 
     @Transactional

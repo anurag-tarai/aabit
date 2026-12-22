@@ -48,11 +48,12 @@ class TaskServiceTest {
     }
 
     @Test
-    void highOverdueLocksAndBlocksMediumStart() {
+    void highOverdueTriggersRedWarningButAllowsStartingMediumTask() {
         UUID userId = UUID.randomUUID();
         UUID catId = UUID.randomUUID();
         OffsetDateTime now = OffsetDateTime.now();
 
+        TaskCategory cat = TaskCategory.builder().id(catId).userId(userId).name("Eng").color("#4ADE80").build();
         TaskItem overdueHigh = TaskItem.builder()
                 .id(UUID.randomUUID()).userId(userId).categoryId(catId)
                 .title("Overdue High").priority(Priority.HIGH)
@@ -60,16 +61,21 @@ class TaskServiceTest {
         TaskItem mediumTask = TaskItem.builder()
                 .id(UUID.randomUUID()).userId(userId).categoryId(catId)
                 .title("Med Task").priority(Priority.MEDIUM)
-                .deadline(now.plusHours(10)).estimatedMinutes(20).status(Status.TODO).build();
+                .deadline(now.plusHours(10)).estimatedMinutes(20).status(Status.TODO)
+                .spentSeconds(0L).extraSeconds(0L).isPaused(false).completedLate(false).build();
 
         when(taskRepo.findByIdAndUserId(mediumTask.getId(), userId)).thenReturn(Optional.of(mediumTask));
         when(taskRepo.findFirstByUserIdAndStatus(userId, Status.IN_PROGRESS)).thenReturn(Optional.empty());
         when(taskRepo.findByUserIdAndStatusNot(userId, Status.DONE)).thenReturn(List.of(overdueHigh, mediumTask));
         when(gateStateRepo.findById(userId)).thenReturn(Optional.empty());
+        when(taskRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(categoryRepo.findByIdAndUserId(catId, userId)).thenReturn(Optional.of(cat));
 
-        IllegalStateException ex = assertThrows(IllegalStateException.class,
-                () -> taskService.startTask(userId, mediumTask.getId()));
-        assertTrue(ex.getMessage().contains("overdue HIGH"));
+        TaskResponse started = taskService.startTask(userId, mediumTask.getId());
+        assertEquals(Status.IN_PROGRESS, started.status());
+        GateStatusResponse gate = gateService.computeGate(List.of(overdueHigh, mediumTask), null, now);
+        assertTrue(gate.locked());
+        assertEquals(GateType.HIGH_OVERDUE, gate.gateType());
     }
 
     @Test
@@ -176,7 +182,7 @@ class TaskServiceTest {
     }
 
     @Test
-    void completeRequiresRunningTimerAndDeleteBlockedWhenLocked() {
+    void completeRequiresRunningTimerAndAllowsDeleteWhenNotRunning() {
         UUID userId = UUID.randomUUID();
         UUID catId = UUID.randomUUID();
         UUID taskId = UUID.randomUUID();
@@ -194,16 +200,12 @@ class TaskServiceTest {
                 () -> taskService.completeTask(userId, taskId, new CompleteTaskRequest("")));
         assertTrue(completeEx.getMessage().contains("Start the task timer"));
 
-        when(taskRepo.findByUserIdAndStatusNot(userId, Status.DONE)).thenReturn(List.of(overdueHigh));
-        when(gateStateRepo.findById(userId)).thenReturn(Optional.empty());
-
-        IllegalStateException deleteEx = assertThrows(IllegalStateException.class,
-                () -> taskService.deleteTask(userId, taskId));
-        assertTrue(deleteEx.getMessage().contains("locked"));
+        taskService.deleteTask(userId, taskId);
+        verify(taskRepo).delete(overdueHigh);
     }
 
     @Test
-    void lockedTaskCannotBeSubmittedBeforeEstimatedTimeFinishes() {
+    void runningTaskCanBeCompletedAnytimeDuringRedWarning() {
         UUID userId = UUID.randomUUID();
         UUID catId = UUID.randomUUID();
         UUID taskId = UUID.randomUUID();
@@ -220,19 +222,12 @@ class TaskServiceTest {
         when(taskRepo.findByIdAndUserId(taskId, userId)).thenReturn(Optional.of(runningOverdueHigh));
         when(taskRepo.findByUserIdAndStatusNot(userId, Status.DONE)).thenReturn(List.of(runningOverdueHigh));
         when(gateStateRepo.findById(userId)).thenReturn(Optional.empty());
-
-        IllegalStateException earlyEx = assertThrows(IllegalStateException.class,
-                () -> taskService.completeTask(userId, taskId, new CompleteTaskRequest("early")));
-        assertTrue(earlyEx.getMessage().contains("System is locked: complete the remaining"));
-
-        // Now simulate full 10 minutes (600s) of focus completed
-        runningOverdueHigh.setSpentSeconds(600L);
-        runningOverdueHigh.setActiveSessionStart(OffsetDateTime.now());
         when(taskRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(categoryRepo.findByIdAndUserId(catId, userId)).thenReturn(Optional.of(cat));
 
         TaskResponse completed = taskService.completeTask(userId, taskId, new CompleteTaskRequest("done"));
         assertEquals(Status.DONE, completed.status());
+        assertTrue(completed.spentSeconds() >= 30);
     }
 
     @Test

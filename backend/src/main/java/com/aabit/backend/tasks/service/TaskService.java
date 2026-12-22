@@ -106,9 +106,6 @@ public class TaskService {
         if (taskRepo.countByCategoryId(categoryId) > 0) {
             throw new IllegalStateException("Cannot delete category while it still has tasks. Delete or move its tasks first.");
         }
-        if (gateService.evaluateGate(userId).locked()) {
-            throw new IllegalStateException("System is locked. Clear the active gate by completing tasks before deleting categories.");
-        }
         categoryRepo.delete(cat);
         dirtyTracker.markDirty(userId);
     }
@@ -150,9 +147,6 @@ public class TaskService {
         }
 
         GateStatusResponse gate = gateService.evaluateGate(userId);
-        if (!gateService.isTaskAllowedUnderGate(task, gate, now)) {
-            throw new IllegalStateException(gate.message());
-        }
 
         if (task.getStatus() == Status.TODO) {
             task.setStatus(Status.IN_PROGRESS);
@@ -236,20 +230,8 @@ public class TaskService {
         }
 
         GateStatusResponse gateBefore = gateService.evaluateGate(userId);
-        if (!gateService.isTaskAllowedUnderGate(task, gateBefore, now)) {
-            throw new IllegalStateException(gateBefore.message());
-        }
 
         flushAnyActiveElapsed(task, now);
-        long requiredSeconds = task.getEstimatedMinutes() * 60L;
-        long actualFocus = task.getSpentSeconds() != null ? task.getSpentSeconds() : 0L;
-        if (gateBefore.locked() && actualFocus < requiredSeconds) {
-            long remaining = requiredSeconds - actualFocus;
-            throw new IllegalStateException(
-                    "System is locked: complete the remaining " + remaining + "s of focus time before submitting."
-            );
-        }
-
         task.setStatus(Status.DONE);
         task.setIsPaused(false);
         task.setCompletedAt(now);
@@ -272,9 +254,6 @@ public class TaskService {
         TaskItem task = getTask(userId, taskId);
         if (task.getStatus() == Status.IN_PROGRESS) {
             throw new IllegalStateException("Park or complete the running task before deleting.");
-        }
-        if (task.getStatus() != Status.DONE && gateService.evaluateGate(userId).locked()) {
-            throw new IllegalStateException("System is locked. Complete the required tasks using the timer instead of deleting.");
         }
         Priority p = task.getPriority();
         boolean wasPending = task.getStatus() != Status.DONE;
@@ -301,18 +280,8 @@ public class TaskService {
             if (!Boolean.TRUE.equals(task.getAllowReschedule())) {
                 throw new IllegalStateException("Rescheduling is disabled for this task.");
             }
-            if (gate.locked() || task.getDeadline().isBefore(now)) {
-                throw new IllegalStateException("Cannot reschedule after deadline or while system is locked.");
-            }
-        }
-        if (gate.locked()) {
-            boolean isOverdueHigh = task.getPriority() == Priority.HIGH && task.getDeadline().isBefore(now);
-            if (isOverdueHigh && req.priority() != Priority.HIGH) {
-                throw new IllegalStateException("Cannot downgrade priority of an overdue HIGH task while locked.");
-            }
-            if ((gate.gateType() == GateType.MEDIUM_DEBT && task.getPriority() == Priority.MEDIUM && req.priority() != Priority.MEDIUM)
-                    || (gate.gateType() == GateType.LOW_DEBT && task.getPriority() == Priority.LOW && req.priority() != Priority.LOW)) {
-                throw new IllegalStateException("Cannot change priority of a gated task while debt gate is active.");
+            if (task.getDeadline().isBefore(now)) {
+                throw new IllegalStateException("Cannot reschedule after deadline has passed.");
             }
         }
 

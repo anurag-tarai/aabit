@@ -55,15 +55,6 @@ api.interceptors.response.use(
       if (window.location.pathname !== '/auth') {
         window.location.href = '/auth';
       }
-    } else if (error.response && error.response.status === 423) {
-      window.dispatchEvent(new CustomEvent('aabit-gate-locked'));
-      if (error.response.data?.message) {
-        window.dispatchEvent(
-          new CustomEvent('api-error', {
-            detail: { message: error.response.data.message }
-          })
-        );
-      }
     } else if (error.response && error.response.data && error.response.data.message) {
       // Dispatch a custom event to our GlobalErrorToast
       window.dispatchEvent(

@@ -1,5 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Clock } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Clock,
+  CornerUpLeft,
+  Flame,
+  Lock,
+  Pause,
+  Pencil,
+  Play,
+  Plus,
+  Timer,
+  Trash2,
+  X,
+} from 'lucide-react';
 import {
   tasksApi,
   type TaskCategory,
@@ -388,12 +403,12 @@ export const TasksPage = () => {
   ).length;
 
   const addWarning = useMemo(() => {
-    if (tPri === 'HIGH') return 'Miss this deadline and Aabit locks until every overdue HIGH task is finished.';
+    if (tPri === 'HIGH') return 'Missing this deadline triggers global Red Warning mode across Aabit.';
     if (tPri === 'MEDIUM' && pendingMedCount + 1 > 5) {
-      return `This makes ${pendingMedCount + 1} medium pending (> 5) — you will owe 2 medium completions.`;
+      return `This makes ${pendingMedCount + 1} medium pending (> 5) — triggers Red Warning until 2 medium tasks are completed.`;
     }
     if (tPri === 'LOW' && pendingLowCount + 1 > 10) {
-      return `This makes ${pendingLowCount + 1} low pending (> 10) — you will owe 2 low completions.`;
+      return `This makes ${pendingLowCount + 1} low pending (> 10) — triggers Red Warning until 2 low tasks are completed.`;
     }
     return null;
   }, [tPri, pendingMedCount, pendingLowCount]);
@@ -408,8 +423,8 @@ export const TasksPage = () => {
 
   return (
     <div className="space-y-4">
-      {/* Gate Banner */}
-      <GateBanner gate={gate} />
+      {/* Status Bar (when all clear; when warning is active, MainLayout displays the global Red Warning banner) */}
+      {(!gate || !gate.locked) && <GateBanner gate={gate} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)_320px] gap-4 items-start">
         {/* Left Sidebar: Gate Meters + Categories */}
@@ -427,7 +442,7 @@ export const TasksPage = () => {
                   {overdueHighCount} overdue / {openHighCount} open
                 </span>
               </div>
-              <div className="text-[10px] text-[#5B6272] mt-1">Any overdue → full lock</div>
+              <div className="text-[10px] text-[#5B6272] mt-1">Any overdue → red warning</div>
             </div>
 
             <div>
@@ -519,7 +534,7 @@ export const TasksPage = () => {
                 done={c.doneTasks}
                 total={c.totalTasks}
                 onClick={() => setSelectedCat(c.id)}
-                onDelete={gate?.locked || c.totalTasks > 0 ? undefined : () => handleDeleteCategory(c.id)}
+                onDelete={c.totalTasks > 0 ? undefined : () => handleDeleteCategory(c.id)}
               />
             ))}
           </div>
@@ -596,7 +611,6 @@ export const TasksPage = () => {
         <aside className="lg:sticky lg:top-6">
           <FocusTimerPanel
             task={runningTask}
-            gate={gate}
             nowMs={nowMs}
             busy={busy}
             onPause={handlePause}
@@ -727,8 +741,9 @@ export const TasksPage = () => {
                         ))}
                       </div>
                     ) : (
-                      <div className="text-[11px] font-mono text-[#FF6B47] mt-1">
-                        🔒 Deadline locked ({!editingTask?.allowReschedule ? 'reschedule disabled for this task' : 'past deadline or system locked'}).
+                      <div className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#FF6B47] mt-1">
+                        <Lock size={12} />
+                        <span>Deadline fixed ({!editingTask?.allowReschedule ? 'reschedule disabled for this task' : 'past deadline or warning active'}).</span>
                       </div>
                     )}
                   </>
@@ -746,7 +761,12 @@ export const TasksPage = () => {
                 Allow reschedule (before deadline &amp; before lock)
               </label>
             )}
-            {addWarning && <div className="text-[11px] text-[#FACC15]">⚠ {addWarning}</div>}
+            {addWarning && (
+              <div className="inline-flex items-center gap-1.5 text-[11px] text-[#FACC15]">
+                <AlertTriangle size={13} className="flex-shrink-0" />
+                <span>{addWarning}</span>
+              </div>
+            )}
             <div className="flex justify-end pt-1">
               <button
                 disabled={busy}
@@ -840,75 +860,16 @@ export const TasksPage = () => {
 const GateBanner = ({ gate }: { gate: TaskGateStatus | null }) => {
   if (!gate || !gate.locked) {
     return (
-      <div className="pd-pod px-4 py-2.5 flex items-center gap-3 text-xs">
-        <span className="w-2 h-2 rounded-full bg-[#4ADE80]" />
+      <div className="pd-pod px-4 py-2.5 flex items-center gap-2.5 text-xs">
+        <CheckCircle2 size={15} className="text-[#4ADE80] flex-shrink-0" />
         <span className="font-mono text-[#4ADE80] font-bold">ALL CLEAR</span>
         <span className="text-[#8B92A0]">
-          No overdue high tasks · Medium ≤ 5 · Low ≤ 10. Aabit is fully unlocked.
+          No overdue high tasks · Medium ≤ 5 · Low ≤ 10. Normal theme active.
         </span>
       </div>
     );
   }
-
-  if (gate.gateType === 'HIGH_OVERDUE') {
-    return (
-      <div
-        className="rounded-lg border border-[#FF471A]/60 bg-[#1B1E25] px-4 py-3 flex flex-wrap items-center gap-3"
-        style={{
-          backgroundImage:
-            'repeating-linear-gradient(135deg, rgba(255,71,26,0.10) 0 8px, transparent 8px 16px)',
-        }}
-      >
-        <div className="text-xl">🔒</div>
-        <div className="flex-1 min-w-[220px]">
-          <div className="font-mono text-xs font-extrabold tracking-widest text-[#FF6B47]">
-            AABIT LOCKED · {gate.overdueHighCount} HIGH TASK{gate.overdueHighCount > 1 ? 'S' : ''} PAST DEADLINE
-          </div>
-          <div className="text-xs text-[#C4C9D4] mt-0.5">
-            Tracker, Roadmaps &amp; Journal are locked. Finish every overdue high-priority task to unlock.
-          </div>
-        </div>
-        <div className="font-mono text-xs text-[#FF6B47] font-bold">
-          {gate.overdueHighCount} left
-        </div>
-      </div>
-    );
-  }
-
-  const isMed = gate.gateType === 'MEDIUM_DEBT';
-  const col = isMed ? '#FACC15' : '#94A3B8';
-  const label = isMed ? 'MEDIUM' : 'LOW';
-  const pend = isMed ? gate.pendingMediumCount : gate.pendingLowCount;
-  const lim = isMed ? gate.mediumThreshold : gate.lowThreshold;
-
-  return (
-    <div
-      className="rounded-lg border bg-[#1B1E25] px-4 py-3 flex flex-wrap items-center gap-3"
-      style={{ borderColor: `${col}88` }}
-    >
-      <div className="text-xl">⛓</div>
-      <div className="flex-1 min-w-[220px]">
-        <div className="font-mono text-xs font-extrabold tracking-widest" style={{ color: col }}>
-          {label} DEBT · {pend} PENDING (limit {lim})
-        </div>
-        <div className="text-xs text-[#C4C9D4] mt-0.5">
-          Complete <b>{gate.requiredCompletions}</b> {label.toLowerCase()} tasks to unlock the rest of Aabit.
-        </div>
-      </div>
-      <div className="flex gap-1.5">
-        {Array.from({ length: gate.requiredCompletions }).map((_, i) => (
-          <span
-            key={i}
-            className="w-7 h-2 rounded-sm"
-            style={{ background: i < gate.completedInGate ? col : '#2A2F3A' }}
-          />
-        ))}
-      </div>
-      <div className="font-mono text-xs font-bold" style={{ color: col }}>
-        {gate.completedInGate}/{gate.requiredCompletions}
-      </div>
-    </div>
-  );
+  return null;
 };
 
 const CategoryRow = ({
@@ -991,8 +952,13 @@ const TaskTicket = ({
   const leftMs = dueMs - nowMs;
   const overdue = leftMs < 0;
   const running = task.status === 'IN_PROGRESS';
-  const allowed = task.allowedUnderGate && !hasOtherRunning;
-  const mustDo = Boolean(gate?.locked && task.allowedUnderGate);
+  const allowed = !hasOtherRunning;
+  const isWarningTrigger = Boolean(
+    gate?.locked &&
+      ((gate.gateType === 'HIGH_OVERDUE' && overdue && task.priority === 'HIGH') ||
+        (gate.gateType === 'MEDIUM_DEBT' && task.priority === 'MEDIUM') ||
+        (gate.gateType === 'LOW_DEBT' && task.priority === 'LOW'))
+  );
   const pri = PRI_META[task.priority];
   const focusSec = liveFocusSeconds(task, nowMs);
   const subs = task.subtasks || [];
@@ -1001,11 +967,9 @@ const TaskTicket = ({
   return (
     <div
       className={`relative bg-[#1B1E25] border rounded-lg flex items-stretch overflow-hidden transition-all ${
-        gate?.locked && !task.allowedUnderGate ? 'opacity-40 grayscale-[60%]' : ''
-      } ${
         overdue && task.priority === 'HIGH'
-          ? 'border-[#FF471A]/65 shadow-[0_0_24px_rgba(255,71,26,0.12)]'
-          : mustDo
+          ? 'border-[#FF471A]/70 shadow-[0_0_24px_rgba(255,71,26,0.14)]'
+          : isWarningTrigger
           ? 'border-[#FACC15]/55 shadow-[0_0_22px_rgba(250,204,21,0.08)]'
           : 'border-[#2A2F3A]'
       }`}
@@ -1020,27 +984,37 @@ const TaskTicket = ({
             <span className="w-1.5 h-1.5 rounded-sm" style={{ background: task.categoryColor }} />
             {task.categoryName}
           </span>
-          {mustDo && (
-            <span className="text-[10px] font-mono font-bold text-[#FACC15]">
-              ◆ COUNTS TOWARD UNLOCK
+          {isWarningTrigger && (
+            <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-[#FF6B47]">
+              <Flame size={11} /> TRIGGERS WARNING
             </span>
           )}
         </div>
         <div className="text-sm font-semibold truncate">{task.title}</div>
-        <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-1 text-[11px] font-mono">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 mt-1 text-[11px] font-mono">
           {overdue ? (
             <span className="text-[#FF6B47] font-bold">overdue {fmtDurationMs(leftMs)}</span>
           ) : (
             <span className="text-[#8B92A0]">due in {fmtDurationMs(leftMs)}</span>
           )}
-          <span className="text-[#8B92A0]">⏱ est {task.estimatedMinutes}m</span>
+          <span className="inline-flex items-center gap-1 text-[#8B92A0]">
+            <Timer size={11} /> est {task.estimatedMinutes}m
+          </span>
           {focusSec > 0 && <span className="text-[#60A5FA]">focused {fmtClock(focusSec)}</span>}
           <button
             type="button"
             onClick={() => setSubOpen((v) => !v)}
-            className="text-[#8B92A0] hover:text-[#ECEFF4]"
+            className="inline-flex items-center gap-1 text-[#8B92A0] hover:text-[#ECEFF4]"
           >
-            {subs.length ? `☑ ${subDone}/${subs.length} subtasks` : '+ subtask'}
+            {subs.length ? (
+              <>
+                <Check size={11} /> {subDone}/{subs.length} subtasks
+              </>
+            ) : (
+              <>
+                <Plus size={11} /> subtask
+              </>
+            )}
           </button>
         </div>
 
@@ -1060,9 +1034,9 @@ const TaskTicket = ({
                 <button
                   type="button"
                   onClick={() => onDeleteSubtask(s.id)}
-                  className="text-[10px] font-mono text-[#5B6272] hover:text-[#FF6B47]"
+                  className="text-[#5B6272] hover:text-[#FF6B47]"
                 >
-                  ×
+                  <X size={12} />
                 </button>
               </div>
             ))}
@@ -1098,31 +1072,35 @@ const TaskTicket = ({
 
       <div className="w-[112px] border-l border-dashed border-[#323744] flex flex-col items-center justify-center gap-1.5 p-2 flex-shrink-0">
         {running ? (
-          <span className="font-mono text-[10px] text-[#4ADE80] font-bold">● RUNNING</span>
+          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[#4ADE80] font-bold">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#4ADE80]" /> RUNNING
+          </span>
         ) : (
           <button
             disabled={!allowed}
             onClick={onStart}
-            className="pd-pusher-mint px-3 py-1.5 rounded text-[11px] font-mono font-bold uppercase w-full disabled:opacity-40 disabled:cursor-not-allowed"
+            className="pd-pusher-mint inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded text-[11px] font-mono font-bold uppercase w-full disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            ▶ Start
+            <Play size={11} fill="currentColor" /> Start
           </button>
         )}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={onEdit}
-            className="text-[10px] font-mono text-[#8B92A0] hover:text-[#ECEFF4]"
+            title="Edit task"
+            className="inline-flex items-center gap-1 text-[10px] font-mono text-[#8B92A0] hover:text-[#ECEFF4]"
           >
-            edit
+            <Pencil size={10} /> edit
           </button>
-          {!running && !gate?.locked && (
+          {!running && (
             <button
               type="button"
               onClick={onDelete}
-              className="text-[10px] font-mono text-[#5B6272] hover:text-[#FF6B47]"
+              title="Delete task"
+              className="inline-flex items-center gap-1 text-[10px] font-mono text-[#5B6272] hover:text-[#FF6B47]"
             >
-              delete
+              <Trash2 size={10} />
             </button>
           )}
         </div>
@@ -1192,13 +1170,21 @@ const DoneLog = ({ tasks }: { tasks: TaskItem[] }) => {
                   : `${fmtClock(Math.abs(diff))} under est`}
               </span>
               <span
-                className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold ${
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[10px] font-bold ${
                   t.completedLate
                     ? 'bg-[#FF471A]/15 border border-[#FF471A]/45 text-[#FF6B47]'
                     : 'bg-[#4ADE80]/10 border border-[#4ADE80]/40 text-[#4ADE80]'
                 }`}
               >
-                {t.completedLate ? '⚠ LATE' : '✓ ON TIME'}
+                {t.completedLate ? (
+                  <>
+                    <AlertTriangle size={10} /> LATE
+                  </>
+                ) : (
+                  <>
+                    <Check size={10} /> ON TIME
+                  </>
+                )}
               </span>
             </div>
           </div>
@@ -1210,7 +1196,6 @@ const DoneLog = ({ tasks }: { tasks: TaskItem[] }) => {
 
 const FocusTimerPanel = ({
   task,
-  gate,
   nowMs,
   busy,
   onPause,
@@ -1220,7 +1205,6 @@ const FocusTimerPanel = ({
   onSubmitClick,
 }: {
   task: TaskItem | null;
-  gate: TaskGateStatus | null;
   nowMs: number;
   busy: boolean;
   onPause: (reason?: string) => void;
@@ -1239,7 +1223,7 @@ const FocusTimerPanel = ({
           0:00
         </div>
         <div className="text-xs text-[#8B92A0]">
-          Press ▶ Start on a task. Estimate runs as the ring; overtime and pauses are tracked separately.
+          Press Start on a task. Estimate runs as the ring; overtime and pauses are tracked separately.
         </div>
       </div>
     );
@@ -1252,7 +1236,6 @@ const FocusTimerPanel = ({
   const otSec = Math.max(0, focusSec - estSec);
   const otProgress = Math.min(otSec / estSec, 1);
   const over = focusSec > estSec;
-  const mustFinishTimer = Boolean(gate?.locked && focusSec < estSec);
 
   const r1 = 54;
   const c1 = 2 * Math.PI * r1;
@@ -1263,11 +1246,19 @@ const FocusTimerPanel = ({
     <div className="pd-pod p-4 space-y-3">
       <div className="flex justify-between items-center">
         <div
-          className={`font-mono text-[10px] font-bold tracking-widest ${
+          className={`inline-flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-widest ${
             task.isPaused ? 'text-[#FB923C]' : 'text-[#4ADE80]'
           }`}
         >
-          {task.isPaused ? '⏸ PAUSED — EXTRA TIME' : '● FOCUSING'}
+          {task.isPaused ? (
+            <>
+              <Pause size={11} /> PAUSED — EXTRA TIME
+            </>
+          ) : (
+            <>
+              <span className="w-1.5 h-1.5 rounded-full bg-[#4ADE80]" /> FOCUSING
+            </>
+          )}
         </div>
         <span className={`px-1.5 rounded font-mono text-[10px] font-bold ${PRI_META[task.priority].chip}`}>
           {task.priority}
@@ -1336,9 +1327,9 @@ const FocusTimerPanel = ({
               key={r}
               disabled={busy}
               onClick={() => onPause(r)}
-              className="px-2 py-0.5 rounded text-[10px] font-mono border border-[#323744] text-[#8B92A0] hover:border-[#FB923C] hover:text-[#FB923C]"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono border border-[#323744] text-[#8B92A0] hover:border-[#FB923C] hover:text-[#FB923C]"
             >
-              ⏸ {r}
+              <Pause size={9} /> {r}
             </button>
           ))}
         </div>
@@ -1369,31 +1360,33 @@ const FocusTimerPanel = ({
         <button
           disabled={busy}
           onClick={() => (task.isPaused ? onResume() : onPause())}
-          className="pd-pusher px-3 py-2 rounded text-xs font-mono font-bold uppercase disabled:opacity-50"
+          className="pd-pusher inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded text-xs font-mono font-bold uppercase disabled:opacity-50"
         >
-          {task.isPaused ? '▶ Resume' : '⏸ Pause'}
+          {task.isPaused ? (
+            <>
+              <Play size={12} fill="currentColor" /> Resume
+            </>
+          ) : (
+            <>
+              <Pause size={12} /> Pause
+            </>
+          )}
         </button>
         <button
           disabled={busy}
           onClick={onPark}
-          className="pd-pusher px-3 py-2 rounded text-xs font-mono font-bold uppercase disabled:opacity-50"
+          className="pd-pusher inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded text-xs font-mono font-bold uppercase disabled:opacity-50"
         >
-          ⏏ Park
+          <CornerUpLeft size={12} /> Park
         </button>
       </div>
 
       <button
-        disabled={busy || mustFinishTimer}
+        disabled={busy}
         onClick={onSubmitClick}
-        className={`w-full px-3 py-2.5 rounded text-xs font-mono font-bold uppercase disabled:opacity-50 disabled:cursor-not-allowed ${
-          mustFinishTimer
-            ? 'bg-[#22262F] border border-[#FF471A]/50 text-[#FF6B47]'
-            : 'pd-pusher-mint'
-        }`}
+        className="pd-pusher-mint inline-flex items-center justify-center gap-1.5 w-full px-3 py-2.5 rounded text-xs font-mono font-bold uppercase disabled:opacity-50"
       >
-        {mustFinishTimer
-          ? `🔒 Finish ${fmtClock(estSec - focusSec)} to submit`
-          : '✓ Submit as completed'}
+        <CheckCircle2 size={14} /> Submit as completed
       </button>
     </div>
   );
@@ -1448,9 +1441,12 @@ const CompleteModal = ({
           <span>Total wall time</span>
           <span className="font-bold">{fmtClock(focusSec + extraSec)}</span>
         </div>
-        <div className={`text-[11px] font-mono ${late ? 'text-[#FF6B47]' : 'text-[#4ADE80]'}`}>
-          {late ? '⚠ Submitted after deadline' : '✓ Submitted before deadline'} · estimate{' '}
-          {diff > 0 ? 'under' : 'over'}-shot by {fmtClock(Math.abs(diff))}
+        <div className={`inline-flex items-center gap-1.5 text-[11px] font-mono ${late ? 'text-[#FF6B47]' : 'text-[#4ADE80]'}`}>
+          {late ? <AlertTriangle size={12} /> : <CheckCircle2 size={12} />}
+          <span>
+            {late ? 'Submitted after deadline' : 'Submitted before deadline'} · estimate{' '}
+            {diff > 0 ? 'under' : 'over'}-shot by {fmtClock(Math.abs(diff))}
+          </span>
         </div>
         <textarea
           rows={2}
