@@ -36,7 +36,7 @@ export const TrackerPage: React.FC = () => {
   const [editingRules, setEditingRules] = useState(false);
   const [rulesDraft, setRulesDraft] = useState<RuleItem[]>([]);
   const [addHabitOpen, setAddHabitOpen] = useState(false);
-  const [newHabitCat, setNewHabitCat] = useState('CHARACTER');
+  const [newHabitCat, setNewHabitCat] = useState('MORNING');
   const [newHabitName, setNewHabitName] = useState('');
 
   const [importOpen, setImportOpen] = useState(false);
@@ -175,24 +175,42 @@ export const TrackerPage: React.FC = () => {
     clickDetent(880);
     setImportMode(mode);
     const sample = {
-      title: 'Arc 1: Winter Foundation',
+      title: 'Q1 Consistency Plan',
       habits: [
-        { category: 'CHARACTER', name: '10:30 PM Phone Lock' },
-        { category: 'OFFICE 9-6', name: 'Analog First Before Every CR' },
+        { category: 'MORNING', name: '30-Min Deep Work Block', noExcuse: true },
+        { category: 'HEALTH', name: '20-Min Walk or Workout', noExcuse: false },
+        { category: 'LEARNING', name: 'Read 15 Pages or Study Notes', noExcuse: false },
+        { category: 'EVENING', name: "Plan Tomorrow's Top 3 Tasks", noExcuse: true },
       ],
       rules: [
-        { ruleGroup: 'CHARACTER', content: 'Rule 1...' },
-        { ruleGroup: 'PG', content: 'Protect evening focus...' },
+        { ruleGroup: 'FOCUS', content: 'No social media during the first 60 minutes after waking up.' },
+        { ruleGroup: 'SYSTEM', content: 'Never miss a No-Excuse habit two days in a row.' },
       ],
     };
     setBlueprintText(JSON.stringify(sample, null, 2));
     setImportOpen(true);
   };
 
-  const copyAntigravityPrompt = () => {
-    const prompt = `Return strictly valid JSON for Aabit Tracker:\n{\n  "title": "Tracker Title",\n  "habits": [{ "category": "CHARACTER", "name": "Habit Name" }],\n  "rules": [{ "ruleGroup": "CHARACTER", "content": "Rule text" }]\n}`;
+  const copyAiPrompt = () => {
+    const prompt = [
+      'Return strictly valid JSON for an Aabit Habit Tracker blueprint (no markdown fences or commentary):',
+      '{',
+      '  "title": "Short name for this phase or goal (e.g. Q1 Consistency Plan)",',
+      '  "habits": [',
+      '    { "category": "MORNING", "name": "Specific daily habit", "noExcuse": true },',
+      '    { "category": "HEALTH", "name": "Another daily habit", "noExcuse": false }',
+      '  ],',
+      '  "rules": [',
+      '    { "ruleGroup": "FOCUS", "content": "Short personal rule to recall anytime" }',
+      '  ]',
+      '}',
+      'Guidelines:',
+      '- Include 4–7 concrete, daily-checkable habits grouped by uppercase category (MORNING, HEALTH, LEARNING, EVENING).',
+      '- Set "noExcuse": true on 1–2 non-negotiable habits (missing one turns the app warning theme red until completed the next day).',
+      '- rules[] is optional; keep each rule to one crisp sentence.',
+    ].join('\n');
     navigator.clipboard?.writeText(prompt).catch(() => {});
-    setStatusMsg({ text: 'Copied Antigravity Tracker JSON schema prompt.', isErr: false });
+    setStatusMsg({ text: 'Copied AI Tracker JSON prompt.', isErr: false });
   };
 
   const handleImportBlueprint = async () => {
@@ -282,11 +300,17 @@ export const TrackerPage: React.FC = () => {
       <section className="pd-pod px-4 py-3 space-y-3">
         <div className="flex flex-wrap justify-between items-center gap-3">
           <div className="flex flex-wrap gap-2 font-mono text-xs">
-            <span className="px-2.5 py-1 rounded border border-[#4ADE80]/45 text-[#ECFDF5] bg-[#4ADE80]/10 font-bold">
-              ARC 1: WINTER · CHARACTER FOUNDATION
+            <span className="px-2.5 py-1 rounded border border-[#4ADE80]/45 text-[#ECFDF5] bg-[#4ADE80]/10 font-bold uppercase">
+              {weekData?.activeTemplate?.title || 'DAILY HABIT TRACKER'}
             </span>
-            <span className="px-2.5 py-1 rounded border border-[#262B35] bg-[#121419] text-[#8B92A0]">ARC 2: SPRING</span>
-            <span className="px-2.5 py-1 rounded border border-[#262B35] bg-[#121419] text-[#8B92A0]">ARC 3: SUMMER</span>
+            <span className="px-2.5 py-1 rounded border border-[#262B35] bg-[#121419] text-[#8B92A0]">
+              {weekData?.activeTemplate
+                ? `v${weekData.activeTemplate.version} · ${weekData.activeTemplate.isActive ? 'ACTIVE' : 'ARCHIVE'}`
+                : 'FRESH WORKSPACE'}
+            </span>
+            <span className="px-2.5 py-1 rounded border border-[#262B35] bg-[#121419] text-[#8B92A0]">
+              GOAL: 75%+ WEEKLY
+            </span>
           </div>
           <div className="flex flex-wrap gap-2">
             <button
@@ -308,12 +332,12 @@ export const TrackerPage: React.FC = () => {
               <div className="flex gap-2">
                 {editingRules ? (
                   <>
-                    <button onClick={() => setRulesDraft([...rulesDraft, { ruleGroup: 'CHARACTER', content: '' }])} className="pd-pusher px-2.5 py-1 text-xs font-mono">+ Add Rule</button>
+                    <button onClick={() => setRulesDraft([...rulesDraft, { ruleGroup: 'FOCUS', content: '' }])} className="pd-pusher px-2.5 py-1 text-xs font-mono">+ Add Rule</button>
                     <button onClick={handleSaveRules} className="pd-pusher-orange px-2.5 py-1 text-xs font-mono">Save Rules</button>
                     <button onClick={() => { setEditingRules(false); setRulesDraft(rules); }} className="pd-pusher px-2.5 py-1 text-xs font-mono">Cancel</button>
                   </>
                 ) : (
-                  <button onClick={() => { setRulesDraft(rules.length ? rules : [{ ruleGroup: 'CHARACTER', content: '' }]); setEditingRules(true); }} className="pd-pusher px-2.5 py-1 text-xs font-mono">
+                  <button onClick={() => { setRulesDraft(rules.length ? rules : [{ ruleGroup: 'FOCUS', content: '' }]); setEditingRules(true); }} className="pd-pusher px-2.5 py-1 text-xs font-mono">
                     Edit Rules
                   </button>
                 )}
@@ -383,7 +407,7 @@ export const TrackerPage: React.FC = () => {
               <div>
                 <div className="font-mono text-xs font-bold text-[#A0A7B4]">25-MIN FOCUS TIMER</div>
                 <div className="font-mono text-2xl font-extrabold text-[#FF471A]">{fmtClock(timerSec)}</div>
-                <div className="text-xs text-[#8B92A0]">{timerRunning ? 'RUNNING · Stay on paper' : timerSec < 1500 ? 'PAUSED' : 'READY · Desk Drill'}</div>
+                <div className="text-xs text-[#8B92A0]">{timerRunning ? 'RUNNING · Deep focus' : timerSec < 1500 ? 'PAUSED' : 'READY · 25m Pomodoro'}</div>
               </div>
             </div>
             <div className="flex flex-col gap-1.5">
@@ -478,14 +502,14 @@ export const TrackerPage: React.FC = () => {
             <div className="font-mono text-xs text-[#4ADE80] font-bold">CLEAN ACCOUNT SLATE</div>
             <div className="text-sm font-semibold text-[#ECEFF4]">No habits configured yet for your account.</div>
             <p className="text-xs text-[#8B92A0] max-w-lg mx-auto">
-              Upload your Antigravity-designed JSON blueprint or click "+ Add Habit" to build your personal tracker from scratch.
+              Import a JSON blueprint (or generate one with any AI using Copy AI Prompt), or click &quot;+ Add Habit&quot; to build your tracker from scratch.
             </p>
             <div className="flex justify-center gap-2 pt-1">
               <button onClick={() => openBlueprintModal('fresh')} className="pd-pusher-orange px-4 py-2 text-xs font-mono font-semibold uppercase">
-                + Import Antigravity JSON
+                + Import JSON Blueprint
               </button>
-              <button onClick={copyAntigravityPrompt} className="pd-pusher px-4 py-2 text-xs font-mono font-semibold uppercase">
-                Copy Schema Prompt
+              <button onClick={copyAiPrompt} className="pd-pusher px-4 py-2 text-xs font-mono font-semibold uppercase">
+                Copy AI Prompt
               </button>
             </div>
           </div>
@@ -666,6 +690,15 @@ export const TrackerPage: React.FC = () => {
               </span>
               <button onClick={() => setImportOpen(false)} className="pd-pusher px-2.5 py-1 text-xs font-mono">Close</button>
             </div>
+            <div className="dial-well p-3 space-y-1.5 text-xs text-[#CBD2DF]">
+              <div className="font-mono text-[11px] font-bold text-[#4ADE80]">HOW TO USE TRACKER JSON EFFECTIVELY</div>
+              <ul className="list-disc pl-4 space-y-1 text-[#A0A7B4]">
+                <li><span className="text-[#ECEFF4] font-mono">title</span>: Name your current phase or goal (e.g. &quot;Q1 Consistency Plan&quot;).</li>
+                <li><span className="text-[#ECEFF4] font-mono">habits[]</span>: Start with 4–7 concrete daily habits grouped by <span className="font-mono text-[#ECEFF4]">category</span>. Set <span className="font-mono text-[#ECEFF4]">&quot;noExcuse&quot;: true</span> on 1–2 non-negotiables (missing one turns the app theme red until completed the next day).</li>
+                <li><span className="text-[#ECEFF4] font-mono">rules[]</span> <em>(optional)</em>: Short personal principles grouped by <span className="font-mono text-[#ECEFF4]">ruleGroup</span>, viewable anytime in <strong>Rule Recall</strong>.</li>
+                <li><strong>Versioning:</strong> Importing as <strong>New Version</strong> preserves past checkmarks for matching habit names while archiving old versions.</li>
+              </ul>
+            </div>
             <textarea
               value={blueprintText}
               onChange={e => setBlueprintText(e.target.value)}
@@ -673,7 +706,7 @@ export const TrackerPage: React.FC = () => {
               className="w-full bg-[#121419] text-[#ECEFF4] border border-[#2C313D] rounded p-3 font-mono text-xs"
             />
             <div className="flex justify-between items-center gap-2">
-              <button onClick={copyAntigravityPrompt} className="pd-pusher px-3 py-1.5 text-xs font-mono">Copy Schema Prompt</button>
+              <button onClick={copyAiPrompt} className="pd-pusher px-3 py-1.5 text-xs font-mono">Copy AI Prompt</button>
               <button onClick={handleImportBlueprint} className="pd-pusher-orange px-4 py-1.5 text-xs font-mono font-bold uppercase">
                 Upload to Account
               </button>

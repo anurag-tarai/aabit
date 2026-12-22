@@ -636,7 +636,7 @@ export const TasksPage = () => {
                 value={tTitle}
                 onChange={(e) => setTTitle(e.target.value)}
                 className="w-full dial-well px-3 py-2 text-sm text-[#ECEFF4] outline-none"
-                placeholder="e.g. Learn Saga orchestration basics"
+                placeholder="e.g. Prepare Q2 project proposal"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -790,7 +790,7 @@ export const TasksPage = () => {
               value={cName}
               onChange={(e) => setCName(e.target.value)}
               className="w-full dial-well px-3 py-2 text-sm text-[#ECEFF4] outline-none"
-              placeholder="e.g. Interview Prep"
+              placeholder="e.g. Deep Work"
             />
             <div className="flex gap-2">
               {CAT_COLORS.map((col) => (

@@ -12,21 +12,10 @@ function ytListId(url: string): string | null {
   return m ? m[1] : null;
 }
 
-const ANATOMY_REF = [
-  { key: 'Plantigrade', ex: 'Humans, Bears', tip: 'Walks flat on heel + sole; elbow points back, knee bends forward.' },
-  { key: 'Digitigrade', ex: 'Dogs, Cats, Wolves', tip: 'Walks on toes; backward joint halfway up hind leg is the lifted HEEL (hock), not a backward knee.' },
-  { key: 'Unguligrade', ex: 'Horses, Deer, Cows', tip: 'Walks on hoof tips; horse "knee" is structurally the human wrist.' },
-  { key: 'Avian', ex: 'Birds & Wings', tip: 'Wing = modified arm (Shoulder -> Elbow -> Wrist -> Hand); primaries anchor to hand digits.' },
-];
-
-const FOLD_REF = [
-  { name: 'Pipe', rule: 'Hangs from 1 point in soft vertical tubes.' },
-  { name: 'Diaper', rule: 'Sags in U-arcs between 2 support points.' },
-  { name: 'Spiral', rule: 'Wraps around twisting cylindrical limbs.' },
-  { name: 'Half-Lock', rule: 'Nested wedge crease at bent knee/elbow.' },
-  { name: 'Zigzag', rule: 'Alternating triangles where cloth compresses.' },
-  { name: 'Drop', rule: 'Falls straight down from edge onto floor/chair.' },
-  { name: 'Inert', rule: 'Rests flat on ground with zero tension.' },
+const ROADMAP_GUIDE_TIPS = [
+  { title: '1. Draft & Focus Lock', desc: 'Import unlimited DRAFT roadmaps; only 1 ACTIVE roadmap is allowed at a time so you finish what you start.' },
+  { title: '2. Embedded Media', desc: 'Paste YouTube video or playlist links in url to watch right inside Cockpit Studio, or docs/article links to open externally.' },
+  { title: '3. Timed Sessions', desc: 'Use Fullscreen Studio to study distraction-free and log session minutes + notes automatically.' },
 ];
 
 export const RoadmapsPage: React.FC = () => {
@@ -42,8 +31,8 @@ export const RoadmapsPage: React.FC = () => {
   const [blueprintText, setBlueprintText] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  // Reference drawer
-  const [refTab, setRefTab] = useState<'NONE' | 'ANATOMY' | 'FOLDS'>('NONE');
+  // Guide drawer
+  const [showGuide, setShowGuide] = useState(false);
 
   // Fullscreen Studio & REC state
   const [fsOpen, setFsOpen] = useState(false);
@@ -207,15 +196,23 @@ export const RoadmapsPage: React.FC = () => {
     setBlueprintText(
       JSON.stringify(
         {
-          title: 'My Custom Roadmap',
+          title: '30-Day Skill Mastery Roadmap',
           steps: [
             {
               sprintNum: 1,
-              sprint: 'Sprint 1 · Fundamentals',
+              sprint: 'Sprint 1 · Foundations',
               day: 'Days 1–3',
-              title: 'Step 1 Title',
-              url: 'https://youtu.be/...',
-              assign: 'Exact practice drill...',
+              title: 'Core Concepts & Mental Models',
+              url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+              assign: 'Take 1 page of structured notes and summarize the 3 core ideas in your own words.',
+            },
+            {
+              sprintNum: 2,
+              sprint: 'Sprint 2 · Applied Project',
+              day: 'Days 4–7',
+              title: 'Build a Small Working Example',
+              url: 'https://developer.mozilla.org/',
+              assign: 'Apply what you learned in a focused 45-minute hands-on exercise and log your takeaways.',
             },
           ],
         },
@@ -227,9 +224,27 @@ export const RoadmapsPage: React.FC = () => {
   };
 
   const copyPrompt = () => {
-    const prompt = `Return strictly valid JSON for Aabit Roadmap:\n{\n  "title": "Roadmap Title",\n  "steps": [{ "sprintNum": 1, "sprint": "Sprint 1", "day": "Days 1-3", "title": "Lesson Title", "url": "https://...", "assign": "Daily drill" }]\n}`;
+    const prompt = [
+      'Return strictly valid JSON for an Aabit Learning Roadmap (no markdown fences or commentary):',
+      '{',
+      '  "title": "30-Day [Topic] Roadmap",',
+      '  "steps": [',
+      '    {',
+      '      "sprintNum": 1,',
+      '      "sprint": "Sprint 1 · Foundations",',
+      '      "day": "Days 1–3",',
+      '      "title": "Clear step title",',
+      '      "url": "https://... (YouTube video/playlist embeds inline; docs/articles open externally)",',
+      '      "assign": "Concrete hands-on drill or deliverable for this step"',
+      '    }',
+      '  ]',
+      '}',
+      'Guidelines:',
+      '- Group steps sequentially using sprintNum (1, 2, 3...) and a short sprint label.',
+      '- Keep each step actionable with a single focused URL and a measurable practice exercise in assign.',
+    ].join('\n');
     navigator.clipboard?.writeText(prompt).catch(() => {});
-    setToast({ text: 'Copied Antigravity Roadmap JSON schema prompt.', isErr: false });
+    setToast({ text: 'Copied AI Roadmap JSON prompt.', isErr: false });
   };
 
   const handleImport = async () => {
@@ -337,11 +352,11 @@ export const RoadmapsPage: React.FC = () => {
           <div className="font-mono text-xs text-[#4ADE80] font-bold">CLEAN ROADMAP WORKSPACE</div>
           <div className="text-base font-bold text-[#ECEFF4]">No roadmaps imported yet for your account.</div>
           <p className="text-xs text-[#8B92A0] max-w-lg mx-auto">
-            Import your Antigravity-generated JSON roadmap. You can store unlimited DRAFT roadmaps; only one can be ACTIVE at a time.
+            Import a structured JSON learning roadmap (or generate one with any AI using Copy AI Prompt). Store unlimited DRAFT roadmaps; activate one at a time to stay focused.
           </p>
           <div className="flex justify-center gap-2 pt-2">
             <button onClick={openImportModal} className="pd-pusher-orange px-4 py-2 text-xs font-mono font-bold uppercase">+ Import JSON Roadmap</button>
-            <button onClick={copyPrompt} className="pd-pusher px-4 py-2 text-xs font-mono font-bold uppercase">Copy Schema Prompt</button>
+            <button onClick={copyPrompt} className="pd-pusher px-4 py-2 text-xs font-mono font-bold uppercase">Copy AI Prompt</button>
           </div>
         </div>
       ) : (
@@ -434,31 +449,22 @@ export const RoadmapsPage: React.FC = () => {
                     <div className="text-base font-bold text-[#ECEFF4]">{activeStep.title}</div>
                   </div>
                   <div className="flex gap-1.5">
-                    <button onClick={() => setRefTab(t => t === 'ANATOMY' ? 'NONE' : 'ANATOMY')} className={`pd-pusher px-2.5 py-1.5 text-xs font-mono ${refTab === 'ANATOMY' ? 'border-[#4ADE80]/55 text-[#4ADE80]' : ''}`}>Anatomy</button>
-                    <button onClick={() => setRefTab(t => t === 'FOLDS' ? 'NONE' : 'FOLDS')} className={`pd-pusher px-2.5 py-1.5 text-xs font-mono ${refTab === 'FOLDS' ? 'border-[#4ADE80]/55 text-[#4ADE80]' : ''}`}>7 Folds</button>
+                    <button onClick={() => setShowGuide(g => !g)} className={`pd-pusher px-2.5 py-1.5 text-xs font-mono ${showGuide ? 'border-[#4ADE80]/55 text-[#4ADE80]' : ''}`}>Guide</button>
                     <button onClick={openStudio} className="pd-pusher-orange px-3 py-1.5 text-xs font-mono font-semibold uppercase">Fullscreen Studio</button>
                   </div>
                 </div>
 
-                {refTab === 'ANATOMY' && (
-                  <div className="dial-well p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                    {ANATOMY_REF.map(a => (
-                      <div key={a.key} className="p-2 rounded bg-[#161920] border border-[#242933]">
-                        <div className="font-mono font-bold text-[#4ADE80]">{a.key} ({a.ex})</div>
-                        <div className="text-[#CBD2DF] mt-0.5">{a.tip}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {refTab === 'FOLDS' && (
-                  <div className="dial-well p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                    {FOLD_REF.map(f => (
-                      <div key={f.name} className="p-2 rounded bg-[#161920] border border-[#242933]">
-                        <span className="font-mono font-bold text-[#FF471A]">{f.name}: </span>
-                        <span className="text-[#CBD2DF]">{f.rule}</span>
-                      </div>
-                    ))}
+                {showGuide && (
+                  <div className="dial-well p-3 space-y-2 text-xs">
+                    <div className="font-mono text-[11px] font-bold text-[#4ADE80]">HOW TO USE ROADMAPS EFFECTIVELY</div>
+                    <div className="grid grid-cols-1 gap-2">
+                      {ROADMAP_GUIDE_TIPS.map(tip => (
+                        <div key={tip.title} className="p-2 rounded bg-[#161920] border border-[#242933]">
+                          <div className="font-mono font-bold text-[#ECEFF4]">{tip.title}</div>
+                          <div className="text-[#A0A7B4] mt-0.5">{tip.desc}</div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
 
@@ -468,7 +474,7 @@ export const RoadmapsPage: React.FC = () => {
 
                 <div className="dial-well p-3 text-xs text-[#D1D5DB]">
                   <div className="font-mono text-xs text-[#8B92A0] mb-1">ASSIGNMENT</div>
-                  {activeStep.assign || 'Practice this lesson in your sketchbook.'}
+                  {activeStep.assign || 'Complete the practice exercise for this step and log your session.'}
                 </div>
 
                 <div className="flex gap-2">
@@ -549,7 +555,7 @@ export const RoadmapsPage: React.FC = () => {
                     onChange={e => setSessionNote(e.target.value)}
                     rows={4}
                     className="w-full bg-[#121419] text-[#ECEFF4] border border-[#2C313D] rounded p-2.5 text-xs"
-                    placeholder="What did you sketch or practice in this session?"
+                    placeholder="What did you build, learn, or practice in this session?"
                   />
                 </div>
               </div>
@@ -574,6 +580,16 @@ export const RoadmapsPage: React.FC = () => {
               <span className="font-mono text-xs font-bold">IMPORT ROADMAP JSON BLUEPRINT (SAVED AS DRAFT)</span>
               <button onClick={() => setImportOpen(false)} className="pd-pusher px-2.5 py-1 text-xs font-mono">Close</button>
             </div>
+            <div className="dial-well p-3 space-y-1.5 text-xs text-[#CBD2DF]">
+              <div className="font-mono text-[11px] font-bold text-[#4ADE80]">HOW TO USE ROADMAP JSON EFFECTIVELY</div>
+              <ul className="list-disc pl-4 space-y-1 text-[#A0A7B4]">
+                <li><span className="text-[#ECEFF4] font-mono">title</span>: Name the skill or curriculum (e.g. &quot;30-Day Skill Mastery Roadmap&quot;).</li>
+                <li><span className="text-[#ECEFF4] font-mono">steps[]</span>: Group milestones using <span className="font-mono text-[#ECEFF4]">sprintNum</span>, <span className="font-mono text-[#ECEFF4]">sprint</span>, and <span className="font-mono text-[#ECEFF4]">day</span> for clean filtering.</li>
+                <li><span className="text-[#ECEFF4] font-mono">url</span>: YouTube videos/playlists embed directly inside Cockpit Studio; other links open as external resources.</li>
+                <li><span className="text-[#ECEFF4] font-mono">assign</span>: Write one concrete, hands-on drill per step so sessions stay action-focused.</li>
+                <li><strong>Focus Lock:</strong> Store unlimited <strong>DRAFT</strong> roadmaps — only <strong>1 ACTIVE</strong> roadmap can run at a time.</li>
+              </ul>
+            </div>
             <textarea
               value={blueprintText}
               onChange={e => setBlueprintText(e.target.value)}
@@ -581,7 +597,7 @@ export const RoadmapsPage: React.FC = () => {
               className="w-full bg-[#121419] text-[#ECEFF4] border border-[#2C313D] rounded p-3 font-mono text-xs"
             />
             <div className="flex justify-between items-center gap-2">
-              <button onClick={copyPrompt} className="pd-pusher px-3 py-1.5 text-xs font-mono">Copy Schema Prompt</button>
+              <button onClick={copyPrompt} className="pd-pusher px-3 py-1.5 text-xs font-mono">Copy AI Prompt</button>
               <button onClick={handleImport} className="pd-pusher-orange px-4 py-1.5 text-xs font-mono font-bold uppercase">Import as DRAFT</button>
             </div>
           </div>
