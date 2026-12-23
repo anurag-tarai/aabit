@@ -16,7 +16,12 @@ import { CustomSelect } from './CustomSelect';
 import { vault } from '../../utils/vaultCrypto';
 import { api, authApi, type AuthResponse, type UserAccountStatus } from '../../api/client';
 import { backupApi } from '../../api/v2Api';
-import { isFirebaseConfigured, signInWithGooglePopup } from '../../utils/firebase';
+import {
+  isFirebaseConfigured,
+  signInWithGooglePopup,
+  consumeGoogleRedirectToken,
+  signOutGoogle,
+} from '../../utils/firebase';
 import { RegeneratePhraseCard } from './RegeneratePhraseCard';
 
 const Section: React.FC<{ title: string; icon: React.ReactNode; children: React.ReactNode }> = ({
@@ -123,6 +128,9 @@ export const Settings: React.FC = () => {
   // Account & Migration state
   const [account, setAccount] = useState<UserAccountStatus | null>(null);
   const [showMigrateModal, setShowMigrateModal] = useState(false);
+  const [showMergeModal, setShowMergeModal] = useState(false);
+  const [oldEmail, setOldEmail] = useState('');
+  const [oldPassword, setOldPassword] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [chosenMethod, setChosenMethod] = useState<'FIREBASE_ONLY' | 'HYBRID'>('FIREBASE_ONLY');
   const [migBusy, setMigBusy] = useState(false);
@@ -142,6 +150,27 @@ export const Settings: React.FC = () => {
       .then((a) => {
         setAccount(a);
         setEditEmail(a.email);
+      })
+      .catch(() => {});
+
+    // Finish redirect-based Google account linking if returning from Google
+    consumeGoogleRedirectToken()
+      .then(async (idToken) => {
+        if (!idToken) return;
+        const savedMethod = (localStorage.getItem('aabit_pending_link_method') || 'FIREBASE_ONLY') as
+          | 'FIREBASE_ONLY'
+          | 'HYBRID';
+        localStorage.removeItem('aabit_pending_link_method');
+        const res = await authApi.linkFirebase(idToken, savedMethod);
+        updateLocalSession(res);
+        setAccount({
+          name: res.name,
+          email: res.email,
+          emailVerified: res.emailVerified,
+          loginMethod: res.loginMethod,
+          firebaseLinked: res.firebaseLinked,
+        });
+        setEditEmail(res.email);
       })
       .catch(() => {});
 
@@ -185,8 +214,10 @@ export const Settings: React.FC = () => {
     setMigBusy(true);
     setMigMsg(null);
     try {
+      localStorage.setItem('aabit_pending_link_method', chosenMethod);
       const idToken = await signInWithGooglePopup();
       if (!idToken) return; // redirecting via signInWithRedirect
+      localStorage.removeItem('aabit_pending_link_method');
       const res = await authApi.linkFirebase(idToken, chosenMethod);
       updateLocalSession(res);
       setAccount({
@@ -199,9 +230,40 @@ export const Settings: React.FC = () => {
       setEditEmail(res.email);
       setShowMigrateModal(false);
     } catch (e: unknown) {
+      localStorage.removeItem('aabit_pending_link_method');
       const err = e as { response?: { data?: { message?: string } }; message?: string };
       setMigMsg({
-        text: err.response?.data?.message || err.message || 'Could not link Google / Firebase.',
+        text: err.response?.data?.message || err.message || 'Could not link Google account.',
+        isErr: true,
+      });
+    } finally {
+      setMigBusy(false);
+    }
+  };
+
+  const handleMergeLegacy = async () => {
+    if (!oldEmail.trim() || !oldPassword.trim() || migBusy) return;
+    setMigBusy(true);
+    setMigMsg(null);
+    try {
+      const res = await authApi.mergeLegacy(oldEmail.trim(), oldPassword.trim(), chosenMethod);
+      updateLocalSession(res);
+      setAccount({
+        name: res.name,
+        email: res.email,
+        emailVerified: res.emailVerified,
+        loginMethod: res.loginMethod,
+        firebaseLinked: res.firebaseLinked,
+      });
+      setEditEmail(res.email);
+      setOldEmail('');
+      setOldPassword('');
+      setShowMergeModal(false);
+      window.location.href = '/';
+    } catch (e: unknown) {
+      const err = e as { response?: { data?: { message?: string } } };
+      setMigMsg({
+        text: err.response?.data?.message || 'Could not link older account.',
         isErr: true,
       });
     } finally {
@@ -261,6 +323,7 @@ export const Settings: React.FC = () => {
     try {
       await api.post('/auth/logout');
     } catch {}
+    await signOutGoogle();
     vault.lock();
     [
       'aabit_session_token',
@@ -294,7 +357,7 @@ export const Settings: React.FC = () => {
               </div>
               <div className="text-xs text-[var(--muted)] mt-0.5">
                 Signed in as <span className="font-mono text-[var(--text)]">{account.email}</span> (
-                {account.emailVerified ? 'verified' : 'unverified'}). Fix any email typo and link Google / Firebase without losing any data.
+                {account.emailVerified ? 'verified' : 'unverified'}). Fix any email typo and link Google without losing any data.
               </div>
             </div>
           </div>
@@ -334,9 +397,9 @@ export const Settings: React.FC = () => {
               <div className="font-mono text-[10px] text-[var(--muted)] uppercase">Login Method</div>
               <div className="text-xs font-medium">
                 {account.loginMethod === 'FIREBASE_ONLY'
-                  ? 'Google / Firebase (Recommended)'
+                  ? 'Google Only (Recommended)'
                   : account.loginMethod === 'HYBRID'
-                  ? 'Google / Firebase + Password'
+                  ? 'Google + Password'
                   : 'Legacy Email & Password'}
               </div>
             </div>
@@ -345,16 +408,30 @@ export const Settings: React.FC = () => {
             <span className="text-xs text-[var(--muted)]">
               Habits, tasks, roadmaps, and encrypted vault keys remain intact when switching.
             </span>
-            <button
-              type="button"
-              onClick={() => {
-                setMigMsg(null);
-                setShowMigrateModal(true);
-              }}
-              className="pd-pusher px-3 py-1.5 text-xs font-mono font-bold uppercase"
-            >
-              Edit Email / Login Method
-            </button>
+            <div className="flex flex-wrap gap-2">
+              {account.firebaseLinked && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMigMsg(null);
+                    setShowMergeModal(true);
+                  }}
+                  className="pd-pusher px-3 py-1.5 text-xs font-mono font-bold uppercase"
+                >
+                  Link Older Account
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setMigMsg(null);
+                  setShowMigrateModal(true);
+                }}
+                className="pd-pusher px-3 py-1.5 text-xs font-mono font-bold uppercase"
+              >
+                Edit Email / Login Method
+              </button>
+            </div>
           </div>
         </Section>
       )}
@@ -553,7 +630,7 @@ export const Settings: React.FC = () => {
                 />
                 <div className="text-xs">
                   <div className="font-bold">
-                    Google / Firebase Only{' '}
+                    Google Only{' '}
                     <span className="font-mono text-[10px] text-[#4ADE80] ml-1">(Recommended)</span>
                   </div>
                   <div className="text-[var(--muted)] mt-0.5">
@@ -570,9 +647,9 @@ export const Settings: React.FC = () => {
                   className="mt-0.5 accent-[#4ADE80]"
                 />
                 <div className="text-xs">
-                  <div className="font-bold">Firebase + Keep Password</div>
+                  <div className="font-bold">Google + Keep Password</div>
                   <div className="text-[var(--muted)] mt-0.5">
-                    Links Google / Firebase while keeping email &amp; password active.
+                    Links Google while keeping email &amp; password active.
                   </div>
                 </div>
               </label>
@@ -596,8 +673,93 @@ export const Settings: React.FC = () => {
                 <span>
                   {isFirebaseConfigured()
                     ? 'Verify with Google & Update'
-                    : 'Configure Firebase Env First'}
+                    : 'Google Sign-In Unavailable'}
                 </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Link Older Password Account (Typo-Email Migration) Modal */}
+      {showMergeModal && (
+        <div
+          className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          onClick={() => setShowMergeModal(false)}
+        >
+          <div
+            className="pd-pod w-full max-w-md p-6 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
+              <span className="font-mono text-xs font-bold uppercase text-[#4ADE80]">
+                Link Older Password Account
+              </span>
+              <button
+                type="button"
+                aria-label="Close modal"
+                onClick={() => setShowMergeModal(false)}
+                className="text-[var(--muted)] hover:text-[var(--text)]"
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <p className="text-xs text-[var(--muted)]">
+              Enter the email and password of your older account (even if it had a typo). All of its habits, tasks, roadmaps, and vault data will move to your Google sign-in (<span className="font-mono text-[var(--text)]">{account?.email}</span>).
+            </p>
+            {migMsg && (
+              <div
+                className={`p-2.5 rounded border text-xs font-mono ${
+                  migMsg.isErr
+                    ? 'border-red-800/50 bg-red-950/25 text-red-300'
+                    : 'border-emerald-800/50 bg-emerald-950/25 text-emerald-300'
+                }`}
+              >
+                {migMsg.text}
+              </div>
+            )}
+            <div className="space-y-3">
+              <div>
+                <label className="block text-[11px] font-mono font-bold text-[var(--muted)] mb-1">
+                  OLD EMAIL
+                </label>
+                <input
+                  type="email"
+                  value={oldEmail}
+                  onChange={(e) => setOldEmail(e.target.value)}
+                  placeholder="old-or-typo@example.com"
+                  className="w-full dial-well px-3 py-2 text-xs outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-mono font-bold text-[var(--muted)] mb-1">
+                  OLD PASSWORD
+                </label>
+                <input
+                  type="password"
+                  value={oldPassword}
+                  onChange={(e) => setOldPassword(e.target.value)}
+                  placeholder="Enter old account password"
+                  className="w-full dial-well px-3 py-2 text-xs outline-none"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowMergeModal(false)}
+                className="pd-pusher px-3 py-2 text-xs font-mono"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={migBusy || !oldEmail.trim() || !oldPassword.trim()}
+                onClick={handleMergeLegacy}
+                className="pd-pusher-mint inline-flex items-center gap-1.5 px-4 py-2 text-xs font-mono font-bold uppercase disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {migBusy && <Loader2 size={13} className="animate-spin" />}
+                <span>Link &amp; Upgrade Account</span>
               </button>
             </div>
           </div>

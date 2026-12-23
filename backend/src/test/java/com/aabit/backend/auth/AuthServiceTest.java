@@ -82,4 +82,28 @@ class AuthServiceTest {
         assertEquals("FIREBASE_ONLY", res.loginMethod());
         assertNull(legacy.getPasswordHash());
     }
+
+    @Test
+    void mergeLegacyMovesGoogleIdentityToOldAccountAndDeletesStub() {
+        UUID stubId = UUID.randomUUID();
+        UUID oldId = UUID.randomUUID();
+        User googleStub = new User(stubId, "anurag@gmail.com", "Anurag", null, null, null, "fb-uid-1", true, "FIREBASE_ONLY");
+        User oldAccount = new User(oldId, "anurag@gmial.com", "Anurag Old", "pin-wrap", "phrase-wrap", "hashed", null, false, "LEGACY_PASSWORD");
+
+        when(userRepo.findById(stubId)).thenReturn(Optional.of(googleStub));
+        when(userRepo.findByEmail("anurag@gmial.com")).thenReturn(Optional.of(oldAccount));
+        when(passwordEncoder.matches("oldpass", "hashed")).thenReturn(true);
+        when(userRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(jwtProvider.generateToken("anurag@gmail.com")).thenReturn("merged-jwt");
+
+        AuthResponse res = authService.mergeLegacyAccount(stubId, new MergeLegacyRequest("anurag@gmial.com", "oldpass", "FIREBASE_ONLY"));
+        assertEquals("anurag@gmail.com", res.email());
+        assertTrue(res.firebaseLinked());
+        assertTrue(res.emailVerified());
+        assertEquals("FIREBASE_ONLY", res.loginMethod());
+        assertEquals("pin-wrap", oldAccount.getVaultPinWrapped());
+        assertNull(oldAccount.getPasswordHash());
+        verify(userRepo).delete(googleStub);
+        verify(userRepo).flush();
+    }
 }

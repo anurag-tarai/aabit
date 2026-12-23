@@ -135,6 +135,48 @@ public class AuthService {
     }
 
     @Transactional
+    public AuthResponse mergeLegacyAccount(UUID currentUserId, MergeLegacyRequest request) {
+        User current = userRepository.findById(currentUserId)
+                .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "Current account not found."));
+        if (current.getFirebaseUid() == null || current.getFirebaseUid().isBlank()) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "Sign in with Google first before linking an older account.");
+        }
+
+        String oldEmail = request.oldEmail().trim().toLowerCase();
+        User legacy = userRepository.findByEmail(oldEmail)
+                .orElseThrow(() -> new AppException(HttpStatus.UNAUTHORIZED, "Invalid old email or password."));
+
+        if (legacy.getId().equals(current.getId())) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "That is already your current account.");
+        }
+        if (legacy.getPasswordHash() == null || !passwordEncoder.matches(request.oldPassword(), legacy.getPasswordHash())) {
+            throw new AppException(HttpStatus.UNAUTHORIZED, "Invalid old email or password.");
+        }
+        if (legacy.getFirebaseUid() != null && !legacy.getFirebaseUid().isBlank()) {
+            throw new AppException(HttpStatus.CONFLICT, "That older account is already linked to another Google account.");
+        }
+
+        String googleUid = current.getFirebaseUid();
+        String googleEmail = current.getEmail();
+        boolean googleVerified = Boolean.TRUE.equals(current.getEmailVerified());
+        String method = "HYBRID".equalsIgnoreCase(request.loginMethod()) ? "HYBRID" : "FIREBASE_ONLY";
+
+        // Release unique constraints on the empty Google stub before moving them onto the legacy account
+        userRepository.delete(current);
+        userRepository.flush();
+
+        legacy.setFirebaseUid(googleUid);
+        legacy.setEmail(googleEmail);
+        legacy.setEmailVerified(googleVerified);
+        legacy.setLoginMethod(method);
+        if ("FIREBASE_ONLY".equals(method)) {
+            legacy.setPasswordHash(null);
+        }
+        User saved = userRepository.save(legacy);
+        return toAuthResponse(saved);
+    }
+
+    @Transactional
     public AuthResponse updateEmail(UUID userId, UpdateEmailRequest request) {
         User current = userRepository.findById(userId)
                 .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "User not found."));

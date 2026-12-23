@@ -22,8 +22,17 @@ public class AuthDtos {
     ) {}
 
     public record LinkFirebaseRequest(
-            @NotBlank(message = "Firebase ID token is required")
+            @NotBlank(message = "Google ID token is required")
             String idToken,
+            String loginMethod // FIREBASE_ONLY or HYBRID
+    ) {}
+
+    public record MergeLegacyRequest(
+            @NotBlank(message = "Old email is required")
+            @Email(message = "Enter a valid email address")
+            String oldEmail,
+            @NotBlank(message = "Old password is required")
+            String oldPassword,
             String loginMethod // FIREBASE_ONLY or HYBRID
     ) {}
 

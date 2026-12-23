@@ -37,6 +37,11 @@ public class AuthController {
         return ResponseEntity.ok(authService.linkFirebase(securityUtils.getCurrentUserId(), request));
     }
 
+    @PostMapping("/merge-legacy")
+    public ResponseEntity<AuthResponse> mergeLegacy(@Valid @RequestBody MergeLegacyRequest request) {
+        return ResponseEntity.ok(authService.mergeLegacyAccount(securityUtils.getCurrentUserId(), request));
+    }
+
     @PutMapping("/email")
     public ResponseEntity<AuthResponse> updateEmail(@Valid @RequestBody UpdateEmailRequest request) {
         return ResponseEntity.ok(authService.updateEmail(securityUtils.getCurrentUserId(), request));
