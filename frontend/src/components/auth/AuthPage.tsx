@@ -1,6 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { authApi, type AuthResponse } from '../../api/client';
-import { signInWithGooglePopup, isFirebaseConfigured } from '../../utils/firebase';
+import {
+  signInWithGooglePopup,
+  consumeGoogleRedirectToken,
+  isFirebaseConfigured,
+} from '../../utils/firebase';
 import { Mail, Lock, ShieldCheck, Loader2, Eye, EyeOff, Info } from 'lucide-react';
 
 function saveSessionAndRedirect(data: AuthResponse) {
@@ -29,11 +33,37 @@ export const AuthPage = () => {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'error' | 'success' } | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    consumeGoogleRedirectToken()
+      .then(async (idToken) => {
+        if (!active || !idToken) return;
+        setGoogleLoading(true);
+        const data = await authApi.firebaseLogin(idToken);
+        saveSessionAndRedirect(data);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        const e = err as { response?: { data?: { message?: string } }; message?: string };
+        setStatusMessage({
+          text: e.response?.data?.message || e.message || 'Google sign-in failed.',
+          type: 'error',
+        });
+      })
+      .finally(() => {
+        if (active) setGoogleLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handleGoogleSignIn = async () => {
     setStatusMessage(null);
     setGoogleLoading(true);
     try {
       const idToken = await signInWithGooglePopup();
+      if (!idToken) return; // redirecting via signInWithRedirect
       const data = await authApi.firebaseLogin(idToken);
       saveSessionAndRedirect(data);
     } catch (err: unknown) {
@@ -115,7 +145,8 @@ export const AuthPage = () => {
             type="button"
             disabled={busy || !isFirebaseConfigured()}
             onClick={handleGoogleSignIn}
-            className="w-full py-2.5 px-4 rounded-lg bg-white text-[#111827] font-semibold text-sm flex items-center justify-center gap-2.5 hover:bg-neutral-100 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+            style={{ backgroundColor: '#FFFFFF', color: '#111827', borderColor: '#E5E7EB' }}
+            className="w-full py-2.5 px-4 rounded-lg border font-semibold text-sm flex items-center justify-center gap-2.5 hover:opacity-95 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
           >
             {googleLoading ? (
               <>

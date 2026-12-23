@@ -186,6 +186,7 @@ export const Settings: React.FC = () => {
     setMigMsg(null);
     try {
       const idToken = await signInWithGooglePopup();
+      if (!idToken) return; // redirecting via signInWithRedirect
       const res = await authApi.linkFirebase(idToken, chosenMethod);
       updateLocalSession(res);
       setAccount({
