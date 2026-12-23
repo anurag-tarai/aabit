@@ -42,15 +42,32 @@ export const RoadmapsPage: React.FC = () => {
   const [sessionNote, setSessionNote] = useState('');
   const fsRef = useRef<HTMLDivElement>(null);
 
-  const loadProjects = useCallback(async () => {
-    setLoading(true);
+  const selectedProjectIdRef = useRef(selectedProjectId);
+  const selectedStepIdRef = useRef(selectedStepId);
+  useEffect(() => {
+    selectedProjectIdRef.current = selectedProjectId;
+  }, [selectedProjectId]);
+  useEffect(() => {
+    selectedStepIdRef.current = selectedStepId;
+  }, [selectedStepId]);
+
+  const loadProjects = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const list = await roadmapApi.list();
       setProjects(list);
       if (list.length > 0) {
-        const activeOrFirst = list.find(p => p.id === selectedProjectId) || list.find(p => p.status === 'ACTIVE') || list[0];
+        const currentProjId = selectedProjectIdRef.current;
+        const currentStepId = selectedStepIdRef.current;
+        const activeOrFirst =
+          list.find(p => p.id === currentProjId) ||
+          list.find(p => p.status === 'ACTIVE') ||
+          list[0];
         setSelectedProjectId(activeOrFirst.id);
-        if (activeOrFirst.steps.length > 0 && !activeOrFirst.steps.some(s => s.id === selectedStepId)) {
+        if (
+          activeOrFirst.steps.length > 0 &&
+          !activeOrFirst.steps.some(s => s.id === currentStepId)
+        ) {
           const next = activeOrFirst.steps.find(s => !s.done) || activeOrFirst.steps[0];
           setSelectedStepId(next.id);
         }
@@ -58,9 +75,9 @@ export const RoadmapsPage: React.FC = () => {
     } catch {
       setToast({ text: 'Failed to load roadmaps.', isErr: true });
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  }, [selectedProjectId, selectedStepId]);
+  }, []);
 
   useEffect(() => {
     loadProjects();
@@ -99,7 +116,7 @@ export const RoadmapsPage: React.FC = () => {
       const updated = await roadmapApi.activate(projectId);
       clickDetent(1200);
       setToast({ text: `Activated "${updated.title}".`, isErr: false });
-      await loadProjects();
+      await loadProjects(true);
     } catch (e: unknown) {
       clickDetent(300);
       const msg = (e as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Focus lock prevented activation.';
@@ -135,7 +152,7 @@ export const RoadmapsPage: React.FC = () => {
       setSelectedProjectId('');
       setSelectedStepId('');
       setToast({ text: 'Roadmap deleted.', isErr: false });
-      await loadProjects();
+      await loadProjects(true);
     } catch {
       setToast({ text: 'Failed to delete roadmap.', isErr: true });
     }
@@ -185,7 +202,7 @@ export const RoadmapsPage: React.FC = () => {
       }
       closeStudio();
       setToast({ text: `Recorded ${mins}m studio session.`, isErr: false });
-      await loadProjects();
+      await loadProjects(true);
     } catch {
       setToast({ text: 'Failed to save studio activity.', isErr: true });
     }
@@ -281,7 +298,7 @@ export const RoadmapsPage: React.FC = () => {
       setSelectedProjectId(created.id);
       if (created.steps[0]) setSelectedStepId(created.steps[0].id);
       setToast({ text: `Imported "${created.title}" as DRAFT.`, isErr: false });
-      await loadProjects();
+      await loadProjects(true);
     } catch (e: unknown) {
       setToast({ text: (e as Error).message || 'Invalid JSON blueprint.', isErr: true });
     }
@@ -399,11 +416,22 @@ export const RoadmapsPage: React.FC = () => {
 
             {sprintNums.length > 1 && (
               <div className="flex flex-wrap gap-1.5">
-                <button onClick={() => setSprintFilter('ALL')} className={`pd-pusher px-2.5 py-1 text-xs font-mono font-semibold uppercase ${sprintFilter === 'ALL' ? 'border-[#4ADE80]/55 text-[#4ADE80]' : ''}`}>
+                <button
+                  type="button"
+                  aria-pressed={sprintFilter === 'ALL'}
+                  onClick={() => { clickDetent(760); setSprintFilter('ALL'); }}
+                  className={`${sprintFilter === 'ALL' ? 'pd-pusher-mint' : 'pd-pusher'} px-2.5 py-1 text-xs font-mono font-semibold uppercase`}
+                >
                   All {currentProject.steps.length}
                 </button>
                 {sprintNums.map(n => (
-                  <button key={n} onClick={() => setSprintFilter(n)} className={`pd-pusher px-2.5 py-1 text-xs font-mono font-semibold uppercase ${sprintFilter === n ? 'border-[#4ADE80]/55 text-[#4ADE80]' : ''}`}>
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={sprintFilter === n}
+                    onClick={() => { clickDetent(760); setSprintFilter(n); }}
+                    className={`${sprintFilter === n ? 'pd-pusher-mint' : 'pd-pusher'} px-2.5 py-1 text-xs font-mono font-semibold uppercase`}
+                  >
                     Sprint {n}
                   </button>
                 ))}
@@ -449,7 +477,14 @@ export const RoadmapsPage: React.FC = () => {
                     <div className="text-base font-bold text-[#ECEFF4]">{activeStep.title}</div>
                   </div>
                   <div className="flex gap-1.5">
-                    <button onClick={() => setShowGuide(g => !g)} className={`pd-pusher px-2.5 py-1.5 text-xs font-mono ${showGuide ? 'border-[#4ADE80]/55 text-[#4ADE80]' : ''}`}>Guide</button>
+                    <button
+                      type="button"
+                      aria-pressed={showGuide}
+                      onClick={() => setShowGuide(g => !g)}
+                      className={`${showGuide ? 'pd-pusher-mint' : 'pd-pusher'} px-2.5 py-1.5 text-xs font-mono`}
+                    >
+                      Guide
+                    </button>
                     <button onClick={openStudio} className="pd-pusher-orange px-3 py-1.5 text-xs font-mono font-semibold uppercase">Fullscreen Studio</button>
                   </div>
                 </div>
