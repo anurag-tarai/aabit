@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { trackerApi, type HabitInput, type HabitRow, type RuleItem, type WeekViewResponse } from '../../api/v2Api';
 import { ConsistencyMeterSvg, HabitsMeterSvg, TimerMeterSvg } from './ChronoDials';
@@ -66,26 +66,38 @@ export const TrackerPage: React.FC = () => {
 
   const isCurrentWeek = useMemo(() => toIsoDate(weekAnchor) === toIsoDate(getMonday(new Date())), [weekAnchor]);
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
+  const loadWeek = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
-      const [w, r] = await Promise.all([
-        trackerApi.getWeek(toIsoDate(weekAnchor), selectedTemplateId),
-        trackerApi.getRules(),
-      ]);
+      const w = await trackerApi.getWeek(toIsoDate(weekAnchor), selectedTemplateId);
       setWeekData(w);
-      setRules(r);
-      setRulesDraft(r);
     } catch {
       setStatusMsg({ text: 'Failed to load tracker data.', isErr: true });
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [weekAnchor, selectedTemplateId]);
 
+  const loadRules = useCallback(async () => {
+    try {
+      const r = await trackerApi.getRules();
+      setRules(r);
+      setRulesDraft(r);
+    } catch {
+      // Keep existing rules visible on silent refresh failure
+    }
+  }, []);
+
+  const hasLoadedOnce = useRef(false);
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    const isInitial = !hasLoadedOnce.current;
+    hasLoadedOnce.current = true;
+    loadWeek(!isInitial);
+  }, [loadWeek]);
+
+  useEffect(() => {
+    loadRules();
+  }, [loadRules]);
 
   useEffect(() => {
     if (!timerRunning) return;
@@ -118,11 +130,37 @@ export const TrackerPage: React.FC = () => {
       return;
     }
     clickDetent(980);
+    const snapshot = weekData;
+    // Optimistically flip only the clicked habit cell (no full-page reload)
+    setWeekData(prev => {
+      if (!prev) return prev;
+      const updatedRows = prev.rows.map(r => {
+        if (r.id !== habitId) return r;
+        const nextChecked = !r.checks[iso];
+        const nextChecks = { ...r.checks, [iso]: nextChecked };
+        const doneDays = r.doneDays + (nextChecked ? 1 : -1);
+        const pct = r.totalDays > 0 ? Math.round((Math.max(0, doneDays) / r.totalDays) * 100) : 0;
+        const clearedToday = iso === todayIso && nextChecked;
+        return {
+          ...r,
+          checks: nextChecks,
+          doneDays: Math.max(0, doneDays),
+          pct,
+          brokenWarning: clearedToday ? false : r.brokenWarning,
+        };
+      });
+      const todayDone = updatedRows.filter(r => Boolean(r.checks[todayIso])).length;
+      const totalDone = updatedRows.reduce((acc, r) => acc + r.doneDays, 0);
+      const totalPossible = updatedRows.reduce((acc, r) => acc + r.totalDays, 0);
+      const overallPct = totalPossible > 0 ? Math.round((totalDone / totalPossible) * 100) : 0;
+      return { ...prev, rows: updatedRows, todayDone, overallPct };
+    });
     try {
       await trackerApi.toggle(habitId, iso);
-      await loadAll();
       window.dispatchEvent(new CustomEvent('aabit-no-excuse-updated'));
+      await loadWeek(true);
     } catch (e: unknown) {
+      setWeekData(snapshot);
       const msg = (e as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Could not update habit.';
       setStatusMsg({ text: msg, isErr: true });
     }
@@ -134,11 +172,21 @@ export const TrackerPage: React.FC = () => {
       return;
     }
     clickDetent(900);
+    const snapshot = weekData;
+    // Optimistically flip only this habit's no-excuse badge
+    setWeekData(prev => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        rows: prev.rows.map(r => (r.id === habitId ? { ...r, noExcuse: !r.noExcuse } : r)),
+      };
+    });
     try {
       await trackerApi.toggleNoExcuse(habitId);
-      await loadAll();
       window.dispatchEvent(new CustomEvent('aabit-no-excuse-updated'));
+      await loadWeek(true);
     } catch {
+      setWeekData(snapshot);
       setStatusMsg({ text: 'Could not update No-Excuse flag.', isErr: true });
     }
   };
@@ -165,7 +213,7 @@ export const TrackerPage: React.FC = () => {
       setNewHabitName('');
       setAddHabitOpen(false);
       setStatusMsg({ text: `Saved Tracker v${created.version} with "${trimmed}".`, isErr: false });
-      await loadAll();
+      await loadWeek(true);
     } catch {
       setStatusMsg({ text: 'Failed to save new habit version.', isErr: true });
     }
@@ -228,7 +276,7 @@ export const TrackerPage: React.FC = () => {
       setSelectedTemplateId(created.id);
       setImportOpen(false);
       setStatusMsg({ text: `Imported "${created.title}" as v${created.version}.`, isErr: false });
-      await loadAll();
+      await Promise.all([loadWeek(true), loadRules()]);
     } catch (e: unknown) {
       setStatusMsg({ text: (e as Error).message || 'Invalid JSON blueprint.', isErr: true });
     }
@@ -248,7 +296,7 @@ export const TrackerPage: React.FC = () => {
       setConfirmDeleteTpl(false);
       setSelectedTemplateId(undefined);
       setStatusMsg({ text: 'Tracker version deleted.', isErr: false });
-      await loadAll();
+      await loadWeek(true);
     } catch {
       setStatusMsg({ text: 'Failed to delete tracker version.', isErr: true });
     }
@@ -261,7 +309,7 @@ export const TrackerPage: React.FC = () => {
       await trackerApi.saveRules(cleaned);
       setEditingRules(false);
       setStatusMsg({ text: 'Saved your personal rules.', isErr: false });
-      await loadAll();
+      await loadRules();
     } catch {
       setStatusMsg({ text: 'Failed to save rules.', isErr: true });
     }
@@ -315,7 +363,7 @@ export const TrackerPage: React.FC = () => {
           <div className="flex flex-wrap gap-2">
             <button
               onClick={() => { clickDetent(840); setShowRules(v => !v); }}
-              className={`pd-pusher px-3 py-1.5 text-xs font-mono font-semibold uppercase ${showRules ? 'border-[#4ADE80]/55 text-[#4ADE80]' : ''}`}
+              className={`${showRules ? 'pd-pusher-mint' : 'pd-pusher'} px-3 py-1.5 text-xs font-mono font-semibold uppercase`}
             >
               {showRules ? 'Hide Rules' : `Rule Recall (${rules.length})`}
             </button>
