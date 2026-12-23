@@ -1,10 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
   Activity,
   Settings,
   Menu,
-  X,
   CheckSquare,
   Compass,
   ListTodo,
@@ -18,11 +17,234 @@ import {
   type TaskGateStatus,
 } from '../../api/v2Api';
 
+// ─── Types ────────────────────────────────────────────────────────────────────
+interface Position {
+  x: number;
+  y: number;
+}
+
+const STORAGE_KEY = 'aabit_dock_position';
+const DEFAULT_POS: Position = {
+  x: typeof window !== 'undefined' ? window.innerWidth - 64 : 300,
+  y: typeof window !== 'undefined' ? window.innerHeight / 2 : 300,
+};
+
+function clamp(val: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, val));
+}
+
+function loadPosition(): Position {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw) as Position;
+      return {
+        x: clamp(p.x, 0, window.innerWidth - 48),
+        y: clamp(p.y, 0, window.innerHeight - 48),
+      };
+    }
+  } catch {}
+  return DEFAULT_POS;
+}
+
+// ─── Floating Dock ────────────────────────────────────────────────────────────
+const FloatingDock = ({
+  gate,
+  isLegacyOrUnverified,
+  userName,
+}: {
+  gate: TaskGateStatus | null;
+  isLegacyOrUnverified: boolean;
+  userName: string;
+}) => {
+  const [pos, setPos] = useState<Position>(loadPosition);
+  const [expanded, setExpanded] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  // Drag state — stored in refs so pointer handlers don't need re-creation
+  const dragging = useRef(false);
+  const dragOffset = useRef<Position>({ x: 0, y: 0 });
+  const hasMoved = useRef(false);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // Close panel on outside click/tap
+  useEffect(() => {
+    const handler = (e: MouseEvent | TouchEvent) => {
+      const target = e instanceof TouchEvent ? e.touches[0]?.target : e.target;
+      if (dockRef.current && !dockRef.current.contains(target as Node)) {
+        setExpanded(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    document.addEventListener('touchstart', handler);
+    return () => {
+      document.removeEventListener('mousedown', handler);
+      document.removeEventListener('touchstart', handler);
+    };
+  }, []);
+
+  // Re-clamp position on window resize
+  useEffect(() => {
+    const handleResize = () => {
+      setPos((p) => {
+        const nextPos = {
+          x: clamp(p.x, 0, window.innerWidth - 48),
+          y: clamp(p.y, 0, window.innerHeight - 48),
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextPos));
+        return nextPos;
+      });
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  // ── Pointer drag handlers ──────────────────────────────────────────────────
+  const onPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (e.button > 0) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      dragging.current = true;
+      hasMoved.current = false;
+      dragOffset.current = {
+        x: e.clientX - pos.x,
+        y: e.clientY - pos.y,
+      };
+    },
+    [pos]
+  );
+
+  const onPointerMove = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!dragging.current) return;
+    hasMoved.current = true;
+    const nextX = clamp(e.clientX - dragOffset.current.x, 0, window.innerWidth - 48);
+    const nextY = clamp(e.clientY - dragOffset.current.y, 0, window.innerHeight - 48);
+    setPos({ x: nextX, y: nextY });
+  }, []);
+
+  const onPointerUp = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!dragging.current) return;
+    dragging.current = false;
+    const nextPos: Position = {
+      x: clamp(e.clientX - dragOffset.current.x, 0, window.innerWidth - 48),
+      y: clamp(e.clientY - dragOffset.current.y, 0, window.innerHeight - 48),
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextPos));
+
+    if (!hasMoved.current) {
+      setExpanded((v) => !v);
+    }
+  }, []);
+
+  const isActive = (path: string) =>
+    path === '/'
+      ? location.pathname === '/' || location.pathname === '/tracker'
+      : location.pathname === path;
+
+  const navItems = [
+    { path: '/', icon: CheckSquare, label: 'Tracker' },
+    { path: '/tasks', icon: ListTodo, label: 'Tasks' },
+    { path: '/roadmaps', icon: Compass, label: 'Roadmaps' },
+    { path: '/journal', icon: Activity, label: 'Journal' },
+    { path: '/settings', icon: Settings, label: 'Settings' },
+  ];
+
+  const openLeft = pos.x > window.innerWidth / 2;
+
+  return (
+    <div ref={dockRef} style={{ position: 'fixed', left: pos.x, top: pos.y, zIndex: 9999 }}>
+      {/* ── Expanded nav panel ─────────────────────────────────────────────── */}
+      {expanded && (
+        <div
+          ref={panelRef}
+          style={{ [openLeft ? 'right' : 'left']: 52 }}
+          className="
+            absolute top-1/2 -translate-y-1/2
+            flex flex-col gap-0.5
+            bg-neutral-950 border border-neutral-800
+            rounded-xl shadow-2xl shadow-black/60 backdrop-blur-md
+            py-2 w-44 animate-in fade-in zoom-in-95 duration-150 origin-left max-w-[calc(100vw-64px)]
+          "
+        >
+          {/* User chip */}
+          <div className="px-4 pt-2 pb-2 border-b border-neutral-800 mb-1">
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-6 rounded-full bg-emerald-600 flex items-center justify-center text-[10px] font-bold text-black flex-shrink-0">
+                {userName[0]}
+              </div>
+              <span className="text-xs font-semibold text-neutral-300 tracking-wide truncate">
+                {userName}
+              </span>
+            </div>
+          </div>
+
+          {/* Nav items */}
+          <div className="px-2">
+            {navItems.map(({ path, icon: Icon, label }) => {
+              const showTaskDot = Boolean(gate?.locked && path === '/tasks');
+              const showSecDot = Boolean(isLegacyOrUnverified && path === '/settings');
+              return (
+                <button
+                  key={path}
+                  type="button"
+                  onClick={() => {
+                    navigate(path);
+                    setExpanded(false);
+                  }}
+                  className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors mb-0.5 cursor-pointer ${
+                    isActive(path)
+                      ? 'bg-neutral-800 text-white font-semibold'
+                      : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Icon size={13} className="flex-shrink-0" />
+                    <span className="truncate">{label}</span>
+                  </span>
+                  {(showTaskDot || showSecDot) && (
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+                        showTaskDot ? 'bg-[#FF471A]' : 'bg-[#FACC15]'
+                      }`}
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ── Draggable toggle button ─────────────────────────────────────────── */}
+      <button
+        type="button"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        style={{ touchAction: 'none', cursor: dragging.current ? 'grabbing' : 'grab' }}
+        className={`
+          w-12 h-12 rounded-full flex items-center justify-center
+          border shadow-lg shadow-black/50 transition-colors duration-150 select-none
+          ${
+            expanded
+              ? 'bg-neutral-800 border-neutral-600 text-white'
+              : 'bg-neutral-950 border-neutral-800 text-neutral-400 hover:text-white hover:border-neutral-600'
+          }
+        `}
+        title="Menu (drag to move)"
+      >
+        <Menu size={16} />
+      </button>
+    </div>
+  );
+};
+
 // ─── Layout ───────────────────────────────────────────────────────────────────
 export const MainLayout = () => {
   const [gate, setGate] = useState<TaskGateStatus | null>(null);
   const [noExcuse, setNoExcuse] = useState<NoExcuseStatusResponse | null>(null);
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [userName, setUserName] = useState('USER');
   const [isLegacyOrUnverified, setIsLegacyOrUnverified] = useState(false);
   const navigate = useNavigate();
@@ -87,19 +309,6 @@ export const MainLayout = () => {
     };
   }, [location.pathname]);
 
-  const navItems = [
-    { path: '/', icon: CheckSquare, label: 'Tracker' },
-    { path: '/tasks', icon: ListTodo, label: 'Tasks' },
-    { path: '/roadmaps', icon: Compass, label: 'Roadmaps' },
-    { path: '/journal', icon: Activity, label: 'Journal' },
-    { path: '/settings', icon: Settings, label: 'Settings' },
-  ];
-
-  const isActive = (path: string) =>
-    path === '/'
-      ? location.pathname === '/' || location.pathname === '/tracker'
-      : location.pathname === path;
-
   const taskWarn = Boolean(gate?.locked);
   const habitWarn = Boolean(noExcuse?.redWarning);
   const redAlert = taskWarn || habitWarn;
@@ -110,101 +319,11 @@ export const MainLayout = () => {
         redAlert ? 'aabit-red-alert' : ''
       }`}
     >
-      {/* Top Navigation Bar (non-overlapping across all viewports) */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-md">
-        <div className="w-full max-w-7xl mx-auto px-3 sm:px-5 h-13 py-2 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-4 min-w-0">
-            <button
-              type="button"
-              onClick={() => navigate('/')}
-              className="px-2.5 py-1 rounded dial-well font-mono font-extrabold text-xs tracking-widest flex items-center gap-2 cursor-pointer"
-            >
-              <span>AABIT</span>
-              {redAlert && <span className="w-1.5 h-1.5 rounded-full bg-[#FF471A]" />}
-            </button>
-
-            <nav className="hidden md:flex items-center gap-1">
-              {navItems.map(({ path, icon: Icon, label }) => {
-                const active = isActive(path);
-                const showTaskDot = taskWarn && path === '/tasks';
-                const showSecDot = isLegacyOrUnverified && path === '/settings';
-                return (
-                  <button
-                    key={path}
-                    type="button"
-                    onClick={() => navigate(path)}
-                    className={`nav-tab px-3 py-1.5 rounded-md text-xs font-mono font-bold uppercase inline-flex items-center gap-1.5 cursor-pointer ${
-                      active ? 'active' : ''
-                    }`}
-                  >
-                    <Icon size={13} />
-                    <span>{label}</span>
-                    {(showTaskDot || showSecDot) && (
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          showTaskDot ? 'bg-[#FF471A]' : 'bg-[#FACC15]'
-                        }`}
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => navigate('/settings')}
-              className="hidden sm:inline-flex items-center gap-2 px-2.5 py-1 rounded-md dial-well text-xs font-mono cursor-pointer hover:border-[var(--muted)]"
-            >
-              <span className="w-5 h-5 rounded-full bg-emerald-500/20 text-[#4ADE80] flex items-center justify-center text-[10px] font-bold">
-                {userName[0]}
-              </span>
-              <span className="text-[var(--muted)] max-w-[100px] truncate">{userName}</span>
-            </button>
-
-            <button
-              type="button"
-              aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              onClick={() => setMobileOpen((v) => !v)}
-              className="md:hidden pd-pusher p-2"
-            >
-              {mobileOpen ? <X size={16} /> : <Menu size={16} />}
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile Drawer */}
-        {mobileOpen && (
-          <div className="md:hidden border-t border-[var(--border)] bg-[var(--surface)] px-3 py-2 flex flex-col gap-1">
-            {navItems.map(({ path, icon: Icon, label }) => (
-              <button
-                key={path}
-                type="button"
-                onClick={() => {
-                  navigate(path);
-                  setMobileOpen(false);
-                }}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-mono font-bold uppercase ${
-                  isActive(path)
-                    ? 'bg-[var(--well)] text-[var(--text)] border border-[var(--border)]'
-                    : 'text-[var(--muted)]'
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  <Icon size={13} />
-                  <span>{label}</span>
-                </span>
-                {taskWarn && path === '/tasks' && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#FF471A]" />
-                )}
-              </button>
-            ))}
-          </div>
-        )}
-      </header>
-
+      <FloatingDock
+        gate={gate}
+        isLegacyOrUnverified={isLegacyOrUnverified}
+        userName={userName}
+      />
       <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 md:px-6 py-4 md:py-6">
         {redAlert && (
           <div className="mb-4 rounded-lg border border-[#FF471A]/70 bg-[#2A0D10]/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-[0_0_24px_rgba(255,71,26,0.2)]">
