@@ -155,7 +155,16 @@ export const Settings: React.FC = () => {
 
     // Finish redirect-based Google account linking if returning from Google
     consumeGoogleRedirectToken()
-      .then(async (idToken) => {
+      .then(async ({ token: idToken, dropped }) => {
+        if (dropped) {
+          localStorage.removeItem('aabit_pending_link_method');
+          setMigMsg({
+            text: 'Browser blocked the Google redirect session. Allow popups for aabit.vercel.app in your address bar and click Verify with Google again.',
+            isErr: true,
+          });
+          setShowMigrateModal(true);
+          return;
+        }
         if (!idToken) return;
         const savedMethod = (localStorage.getItem('aabit_pending_link_method') || 'FIREBASE_ONLY') as
           | 'FIREBASE_ONLY'
@@ -172,7 +181,15 @@ export const Settings: React.FC = () => {
         });
         setEditEmail(res.email);
       })
-      .catch(() => {});
+      .catch((e: unknown) => {
+        localStorage.removeItem('aabit_pending_link_method');
+        const err = e as { response?: { data?: { message?: string } }; message?: string };
+        setMigMsg({
+          text: err.response?.data?.message || err.message || 'Could not complete Google verification.',
+          isErr: true,
+        });
+        setShowMigrateModal(true);
+      });
 
     backupApi
       .getConfig()

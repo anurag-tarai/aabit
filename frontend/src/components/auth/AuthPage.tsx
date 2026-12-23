@@ -35,8 +35,16 @@ export const AuthPage = () => {
   useEffect(() => {
     let active = true;
     consumeGoogleRedirectToken()
-      .then(async (idToken) => {
-        if (!active || !idToken) return;
+      .then(async ({ token: idToken, dropped }) => {
+        if (!active) return;
+        if (dropped) {
+          setStatusMessage({
+            text: 'Browser blocked the Google redirect session. Allow popups for aabit.vercel.app in your address bar and click Continue with Google again.',
+            type: 'error',
+          });
+          return;
+        }
+        if (!idToken) return;
         setGoogleLoading(true);
         const data = await authApi.firebaseLogin(idToken);
         saveSessionAndRedirect(data);

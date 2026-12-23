@@ -15,6 +15,8 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
+const REDIRECT_FLAG = 'aabit_google_redirect_pending';
+
 export function isFirebaseConfigured(): boolean {
   return Boolean(firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId);
 }
@@ -32,11 +34,13 @@ export async function signInWithGooglePopup(): Promise<string | null> {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   try {
+    localStorage.removeItem(REDIRECT_FLAG);
     const cred = await signInWithPopup(auth, provider);
     return await cred.user.getIdToken(true);
   } catch (err: unknown) {
     const code = (err as { code?: string })?.code;
     if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+      localStorage.setItem(REDIRECT_FLAG, '1');
       await signInWithRedirect(auth, provider);
       return null;
     }
@@ -44,21 +48,28 @@ export async function signInWithGooglePopup(): Promise<string | null> {
   }
 }
 
-export async function consumeGoogleRedirectToken(): Promise<string | null> {
-  if (!isFirebaseConfigured()) return null;
+export async function consumeGoogleRedirectToken(): Promise<{ token: string | null; dropped: boolean }> {
+  if (!isFirebaseConfigured()) return { token: null, dropped: false };
+  const wasPending = localStorage.getItem(REDIRECT_FLAG) === '1';
   const auth = getFirebaseAuth();
   const result = await getRedirectResult(auth);
   if (result?.user) {
-    return result.user.getIdToken(true);
+    localStorage.removeItem(REDIRECT_FLAG);
+    return { token: await result.user.getIdToken(true), dropped: false };
   }
-  return null;
+  if (wasPending) {
+    localStorage.removeItem(REDIRECT_FLAG);
+    return { token: null, dropped: true };
+  }
+  return { token: null, dropped: false };
 }
 
 export async function signOutGoogle(): Promise<void> {
   if (!isFirebaseConfigured()) return;
   try {
+    localStorage.removeItem(REDIRECT_FLAG);
     await fbSignOut(getFirebaseAuth());
   } catch {
-    // ignore client signout errors
+    // ignore
   }
 }
