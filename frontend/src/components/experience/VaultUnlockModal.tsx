@@ -106,13 +106,12 @@ export const VaultUnlockModal = ({ onUnlocked }: Props) => {
         vault.unlock(sessionKey);
         onUnlocked();
       }
-    } catch (err) {
-      console.error("Vault unlock failed:", err);
+    } catch {
       setSuccessMsg("");
       showErrorToast(
         mode === "PIN"
           ? "Incorrect PIN. Your vault remains locked."
-          : "Incorrect recovery phrase. Check every word carefully.",
+          : "Incorrect recovery phrase. Check every character carefully.",
       );
     } finally {
       setLoading(false);
@@ -124,9 +123,9 @@ export const VaultUnlockModal = ({ onUnlocked }: Props) => {
       <div className="bg-os-surface border border-os-border rounded-xl p-6 w-full max-w-sm shadow-2xl flex flex-col gap-5">
         <div className="flex flex-col items-center gap-2 text-center border-b border-os-border pb-4 relative">
           <Link 
-            to="/sprints"
+            to="/"
             className="absolute top-0 right-0 text-red-500 hover:text-red-400 font-mono text-[10px] flex items-center gap-1 border border-red-950/40 bg-red-950/10 px-2 py-0.5 rounded transition-all cursor-pointer outline-none select-none"
-            title="Go to Sprints Module"
+            title="Go to Tracker"
           >
            EXIT
           </Link>
@@ -151,7 +150,7 @@ export const VaultUnlockModal = ({ onUnlocked }: Props) => {
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
               <label className="text-[10px] font-mono text-os-muted uppercase tracking-wider">
-                {mode === "PIN" ? "Vault PIN" : "Recovery Phrase (12 words)"}
+                {mode === "PIN" ? "Vault PIN" : "Recovery Phrase"}
               </label>
               <div className={`flex items-center gap-2 bg-os-bg border rounded-lg px-3 py-2 focus-within:border-gray-500 transition-all ${secretHasSpace ? 'border-red-500/60 bg-red-950/5' : 'border-os-border'}`}>
                 <CustomInput
@@ -162,7 +161,7 @@ export const VaultUnlockModal = ({ onUnlocked }: Props) => {
                     e.key === "Enter" && !isFormInvalid && mode === "PIN" && handleUnlock()
                   }
                   placeholder={
-                    mode === "PIN" ? "Your PIN" : "word1 word2 word3 ..."
+                    mode === "PIN" ? "Your PIN" : "xxxx-xxxx-xxxx-xxxx-..."
                   }
                   autoFocus
                   className="bg-transparent text-sm text-white outline-none flex-1 font-mono"

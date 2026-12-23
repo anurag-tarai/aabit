@@ -1,43 +1,50 @@
 import { useEffect, useState } from 'react';
-import { Settings as SettingsIcon, Type, ShieldCheck, LogOut, X, Database } from 'lucide-react';
+import {
+  Settings as SettingsIcon,
+  Type,
+  ShieldCheck,
+  LogOut,
+  X,
+  Database,
+  UserCheck,
+  AlertTriangle,
+  Loader2,
+} from 'lucide-react';
 import { useFontSize } from './FontSizeContext';
 import { useTheme, type Theme } from './ThemeContext';
 import { CustomSelect } from './CustomSelect';
 import { vault } from '../../utils/vaultCrypto';
-import { api } from '../../api/client';
+import { api, authApi, type AuthResponse, type UserAccountStatus } from '../../api/client';
 import { backupApi } from '../../api/v2Api';
+import { isFirebaseConfigured, signInWithGooglePopup } from '../../utils/firebase';
 import { RegeneratePhraseCard } from './RegeneratePhraseCard';
 
-// ─── Section wrapper ──────────────────────────────────────────────────────────
 const Section: React.FC<{ title: string; icon: React.ReactNode; children: React.ReactNode }> = ({
-  title, icon, children,
+  title,
+  icon,
+  children,
 }) => (
-  <div className="border border-neutral-800 bg-neutral-950 rounded-2xl">
-    <div className="flex items-center gap-2.5 px-5 py-3.5 border-b border-neutral-800">
-      <span className="text-neutral-500">{icon}</span>
-      <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-neutral-500">{title}</span>
+  <div className="pd-pod rounded-xl">
+    <div className="flex items-center gap-2.5 px-5 py-3.5 border-b border-[var(--border)]">
+      <span className="text-[var(--muted)]">{icon}</span>
+      <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-[var(--muted)]">
+        {title}
+      </span>
     </div>
-    <div className="px-5 py-4 flex flex-col gap-4">
-      {children}
-    </div>
+    <div className="px-5 py-4 flex flex-col gap-4">{children}</div>
   </div>
 );
 
-// ─── Row ──────────────────────────────────────────────────────────────────────
 const Row: React.FC<{ label: string; right: React.ReactNode }> = ({ label, right }) => (
   <div className="flex items-center justify-between gap-4">
-    <div className="flex flex-col gap-0.5">
-      <span className="text-sm text-neutral-300 font-medium">{label}</span>
-    </div>
+    <span className="text-sm font-medium">{label}</span>
     <div className="flex-shrink-0">{right}</div>
   </div>
 );
 
-// ─── Theme Selector ───────────────────────────────────────────────────────────
 const ThemeSelector: React.FC = () => {
   const { theme, setTheme } = useTheme();
-  
-  const themes: { value: Theme, label: string }[] = [
+  const themes: { value: Theme; label: string }[] = [
     { value: 'default', label: 'Stark Dark' },
     { value: 'matte-teal', label: 'Matte Teal' },
     { value: 'matte-charcoal', label: 'Matte Charcoal' },
@@ -50,32 +57,42 @@ const ThemeSelector: React.FC = () => {
       value={theme}
       onChange={(val) => setTheme(val as Theme)}
       options={themes}
-      className="max-w-[200px]"
+      className="w-[180px]"
     />
   );
 };
 
-// ─── Font size stepper ────────────────────────────────────────────────────────
 const FontStepper: React.FC = () => {
   const { fontSize, increaseFontSize, decreaseFontSize } = useFontSize();
   const sizes = ['sm', 'base', 'lg', 'xl', '2xl', '3xl'];
-  const idx   = sizes.indexOf(fontSize);
-  const labels: Record<string, string> = { sm: 'Small', base: 'Default', lg: 'Large', xl: 'X-Large', '2xl': '2X-Large', '3xl': '3X-Large' };
+  const idx = sizes.indexOf(fontSize);
+  const labels: Record<string, string> = {
+    sm: 'Small',
+    base: 'Default',
+    lg: 'Large',
+    xl: 'X-Large',
+    '2xl': '2X-Large',
+    '3xl': '3X-Large',
+  };
 
   return (
     <div className="flex items-center gap-2">
       <button
+        type="button"
+        aria-label="Decrease text size"
         onClick={decreaseFontSize}
         disabled={idx === 0}
-        className="w-7 h-7 rounded-lg border border-neutral-800 text-neutral-400 hover:text-white hover:border-neutral-600 disabled:opacity-25 transition-colors flex items-center justify-center text-sm font-bold"
+        className="pd-pusher w-7 h-7 flex items-center justify-center text-sm font-bold disabled:opacity-25 disabled:cursor-not-allowed"
       >
         −
       </button>
-      <span className="text-xs font-mono text-neutral-300 w-16 text-center">{labels[fontSize]}</span>
+      <span className="text-xs font-mono w-16 text-center">{labels[fontSize]}</span>
       <button
+        type="button"
+        aria-label="Increase text size"
         onClick={increaseFontSize}
         disabled={idx === sizes.length - 1}
-        className="w-7 h-7 rounded-lg border border-neutral-800 text-neutral-400 hover:text-white hover:border-neutral-600 disabled:opacity-25 transition-colors flex items-center justify-center text-sm font-bold"
+        className="pd-pusher w-7 h-7 flex items-center justify-center text-sm font-bold disabled:opacity-25 disabled:cursor-not-allowed"
       >
         +
       </button>
@@ -83,12 +100,35 @@ const FontStepper: React.FC = () => {
   );
 };
 
-// ─── Main ─────────────────────────────────────────────────────────────────────
+function updateLocalSession(res: AuthResponse) {
+  localStorage.setItem('aabit_session_token', res.token);
+  localStorage.setItem(
+    'aabit_user_profile',
+    JSON.stringify({
+      name: res.name,
+      email: res.email,
+      emailVerified: res.emailVerified,
+      loginMethod: res.loginMethod,
+      firebaseLinked: res.firebaseLinked,
+    })
+  );
+  window.dispatchEvent(new CustomEvent('aabit-profile-updated'));
+}
+
 export const Settings: React.FC = () => {
   const isVaultUnlocked = vault.isOpen();
   const [loggingOut, setLoggingOut] = useState(false);
   const [showVaultInfo, setShowVaultInfo] = useState(false);
 
+  // Account & Migration state
+  const [account, setAccount] = useState<UserAccountStatus | null>(null);
+  const [showMigrateModal, setShowMigrateModal] = useState(false);
+  const [editEmail, setEditEmail] = useState('');
+  const [chosenMethod, setChosenMethod] = useState<'FIREBASE_ONLY' | 'HYBRID'>('FIREBASE_ONLY');
+  const [migBusy, setMigBusy] = useState(false);
+  const [migMsg, setMigMsg] = useState<{ text: string; isErr: boolean } | null>(null);
+
+  // GitHub Backup state
   const [ghRepo, setGhRepo] = useState('');
   const [ghBranch, setGhBranch] = useState('main');
   const [ghToken, setGhToken] = useState('');
@@ -97,8 +137,17 @@ export const Settings: React.FC = () => {
   const [ghStatus, setGhStatus] = useState('Loading...');
 
   useEffect(() => {
-    backupApi.getConfig()
-      .then(c => {
+    authApi
+      .me()
+      .then((a) => {
+        setAccount(a);
+        setEditEmail(a.email);
+      })
+      .catch(() => {});
+
+    backupApi
+      .getConfig()
+      .then((c) => {
         setGhRepo(c.githubRepo || '');
         setGhBranch(c.githubBranch || 'main');
         setGhEnabled(c.enabled);
@@ -108,12 +157,72 @@ export const Settings: React.FC = () => {
       .catch(() => setGhStatus('Unavailable'));
   }, []);
 
-  const handleSaveBackup = async () => {
+  const handleSaveEmailOnly = async () => {
+    if (!editEmail.trim() || migBusy) return;
+    setMigBusy(true);
+    setMigMsg(null);
     try {
-      const saved = await backupApi.saveConfig({ githubRepo: ghRepo, githubBranch: ghBranch, githubToken: ghToken, enabled: ghEnabled });
+      const res = await authApi.updateEmail(editEmail.trim());
+      updateLocalSession(res);
+      setAccount({
+        name: res.name,
+        email: res.email,
+        emailVerified: res.emailVerified,
+        loginMethod: res.loginMethod,
+        firebaseLinked: res.firebaseLinked,
+      });
+      setMigMsg({ text: 'Email updated. Verify with Google to protect your account.', isErr: false });
+    } catch (e: unknown) {
+      const err = e as { response?: { data?: { message?: string } } };
+      setMigMsg({ text: err.response?.data?.message || 'Failed to update email.', isErr: true });
+    } finally {
+      setMigBusy(false);
+    }
+  };
+
+  const handleLinkFirebase = async () => {
+    if (migBusy) return;
+    setMigBusy(true);
+    setMigMsg(null);
+    try {
+      const idToken = await signInWithGooglePopup();
+      const res = await authApi.linkFirebase(idToken, chosenMethod);
+      updateLocalSession(res);
+      setAccount({
+        name: res.name,
+        email: res.email,
+        emailVerified: res.emailVerified,
+        loginMethod: res.loginMethod,
+        firebaseLinked: res.firebaseLinked,
+      });
+      setEditEmail(res.email);
+      setShowMigrateModal(false);
+    } catch (e: unknown) {
+      const err = e as { response?: { data?: { message?: string } }; message?: string };
+      setMigMsg({
+        text: err.response?.data?.message || err.message || 'Could not link Google / Firebase.',
+        isErr: true,
+      });
+    } finally {
+      setMigBusy(false);
+    }
+  };
+
+  const handleSaveBackup = async () => {
+    if (!ghRepo.trim()) {
+      setGhStatus('Enter a repository (owner/repo) before saving.');
+      return;
+    }
+    try {
+      const saved = await backupApi.saveConfig({
+        githubRepo: ghRepo.trim(),
+        githubBranch: ghBranch.trim() || 'main',
+        githubToken: ghToken,
+        enabled: ghEnabled,
+      });
       setGhToken('');
       setGhHasToken(saved.hasToken);
-      setGhStatus(saved.lastStatus || 'Saved');
+      setGhStatus(saved.lastStatus || 'Configuration saved.');
     } catch {
       setGhStatus('Failed to save config');
     }
@@ -132,7 +241,9 @@ export const Settings: React.FC = () => {
   const handleDownloadJson = async () => {
     try {
       const raw = await backupApi.exportJson();
-      const blob = new Blob([typeof raw === 'string' ? raw : JSON.stringify(raw, null, 2)], { type: 'application/json' });
+      const blob = new Blob([typeof raw === 'string' ? raw : JSON.stringify(raw, null, 2)], {
+        type: 'application/json',
+      });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -146,106 +257,214 @@ export const Settings: React.FC = () => {
 
   const handleLogout = async () => {
     setLoggingOut(true);
-    try { await api.post('/auth/logout'); } catch {}
+    try {
+      await api.post('/auth/logout');
+    } catch {}
     vault.lock();
-    ['aabit_session_token','aabit_user_profile','aabit_vault_init',
-     'aabit_vault_initialized','isAuthenticated','aabit_vault_pin_wrapped',
-     'aabit_vault_phrase_wrapped'].forEach(k => localStorage.removeItem(k));
+    [
+      'aabit_session_token',
+      'aabit_user_profile',
+      'aabit_vault_init',
+      'aabit_vault_initialized',
+      'isAuthenticated',
+      'aabit_vault_pin_wrapped',
+      'aabit_vault_phrase_wrapped',
+    ].forEach((k) => localStorage.removeItem(k));
     window.location.href = '/auth';
   };
 
-  return (
-    <div className="flex flex-col gap-5 max-w-xl animate-in fade-in duration-200">
+  const isLegacy = account?.loginMethod === 'LEGACY_PASSWORD';
 
-      {/* Page title */}
+  return (
+    <div className="flex flex-col gap-5 max-w-2xl mx-auto animate-in fade-in duration-200">
       <div className="flex items-center gap-3 mb-1">
-        <SettingsIcon size={18} className="text-neutral-500" />
-        <div>
-          <h1 className="text-base font-bold text-white tracking-tight">Settings</h1>
-        </div>
+        <SettingsIcon size={18} className="text-[var(--muted)]" />
+        <h1 className="text-base font-bold tracking-tight">Settings</h1>
       </div>
 
-      {/* ── Appearance ───────────────────────────────────────────────────────── */}
+      {/* Security Upgrade Nudge for Legacy / Unverified Users */}
+      {account && (isLegacy || !account.emailVerified) && (
+        <div className="pd-pod p-4 border-[#FF471A]/60 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <AlertTriangle size={18} className="text-[#FF6B47] flex-shrink-0 mt-0.5" />
+            <div>
+              <div className="font-mono text-xs font-bold text-[#FF6B47] uppercase">
+                Security Recommendation · Upgrade Your Login
+              </div>
+              <div className="text-xs text-[var(--muted)] mt-0.5">
+                Signed in as <span className="font-mono text-[var(--text)]">{account.email}</span> (
+                {account.emailVerified ? 'verified' : 'unverified'}). Fix any email typo and link Google / Firebase without losing any data.
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setMigMsg(null);
+              setShowMigrateModal(true);
+            }}
+            className="pd-pusher-orange px-3.5 py-2 text-xs font-mono font-bold uppercase"
+          >
+            Upgrade &amp; Verify
+          </button>
+        </div>
+      )}
+
+      {/* Account & Login Security */}
+      {account && (
+        <Section title="Account & Login Security" icon={<UserCheck size={13} />}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="dial-well p-3 space-y-1">
+              <div className="font-mono text-[10px] text-[var(--muted)] uppercase">Email</div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium truncate">{account.email}</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded font-mono text-[9px] font-bold ${
+                    account.emailVerified
+                      ? 'bg-[#4ADE80]/15 text-[#4ADE80]'
+                      : 'bg-[#FACC15]/15 text-[#FACC15]'
+                  }`}
+                >
+                  {account.emailVerified ? 'VERIFIED' : 'UNVERIFIED'}
+                </span>
+              </div>
+            </div>
+            <div className="dial-well p-3 space-y-1">
+              <div className="font-mono text-[10px] text-[var(--muted)] uppercase">Login Method</div>
+              <div className="text-xs font-medium">
+                {account.loginMethod === 'FIREBASE_ONLY'
+                  ? 'Google / Firebase (Recommended)'
+                  : account.loginMethod === 'HYBRID'
+                  ? 'Google / Firebase + Password'
+                  : 'Legacy Email & Password'}
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-[var(--muted)]">
+              Habits, tasks, roadmaps, and encrypted vault keys remain intact when switching.
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setMigMsg(null);
+                setShowMigrateModal(true);
+              }}
+              className="pd-pusher px-3 py-1.5 text-xs font-mono font-bold uppercase"
+            >
+              Edit Email / Login Method
+            </button>
+          </div>
+        </Section>
+      )}
+
+      {/* Appearance */}
       <Section title="Appearance" icon={<Type size={13} />}>
-        <Row
-          label="Color Theme"
-          right={<ThemeSelector />}
-        />
-        <div className="border-t border-neutral-800 my-1" />
-        <Row
-          label="Text size"
-          right={<FontStepper />}
-        />
+        <Row label="Color Theme" right={<ThemeSelector />} />
+        <div className="border-t border-[var(--border)] my-1" />
+        <Row label="Text size" right={<FontStepper />} />
       </Section>
 
-      {/* ── Security & Vault ─────────────────────────────────────────────────── */}
+      {/* Security & Vault */}
       <Section title="Security & Vault" icon={<ShieldCheck size={13} />}>
         {isVaultUnlocked ? (
           <>
             <div className="flex justify-between items-center mb-1">
               <div className="flex items-center gap-2">
                 <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                <span className="text-[11px] font-mono text-emerald-600">Vault unlocked</span>
+                <span className="text-[11px] font-mono text-emerald-500">Vault unlocked</span>
               </div>
-              <button onClick={() => setShowVaultInfo(true)} className="text-[10px] text-emerald-500 hover:text-emerald-400 font-mono underline underline-offset-2">
+              <button
+                type="button"
+                onClick={() => setShowVaultInfo(true)}
+                className="text-[10px] text-emerald-500 hover:text-emerald-400 font-mono underline underline-offset-2"
+              >
                 Read about Vault
               </button>
             </div>
             <RegeneratePhraseCard />
           </>
         ) : (
-          <div className="border border-dashed border-neutral-800 rounded-xl p-5 text-center">
-            <p className="text-neutral-600 font-mono text-xs">Vault is locked.</p>
+          <div className="border border-dashed border-[var(--border)] rounded-xl p-5 text-center">
+            <p className="text-[var(--muted)] font-mono text-xs">Vault is locked.</p>
           </div>
         )}
       </Section>
 
-      {/* ── GitHub 1-Min Rolling 5-Snapshot Backup ───────────────────────────── */}
+      {/* GitHub Rolling 5-Snapshot Backup */}
       <Section title="GitHub Rolling 5-Snapshot Backup" icon={<Database size={13} />}>
         <div className="space-y-3 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <input
               value={ghRepo}
-              onChange={e => setGhRepo(e.target.value)}
+              onChange={(e) => setGhRepo(e.target.value)}
               placeholder="owner/private-backup-repo"
-              className="bg-[#121419] border border-[#2C313D] rounded px-3 py-2 text-xs font-mono text-[#ECEFF4]"
+              className="dial-well px-3 py-2 text-xs font-mono outline-none"
             />
             <input
               value={ghBranch}
-              onChange={e => setGhBranch(e.target.value)}
+              onChange={(e) => setGhBranch(e.target.value)}
               placeholder="main"
-              className="bg-[#121419] border border-[#2C313D] rounded px-3 py-2 text-xs font-mono text-[#ECEFF4]"
+              className="dial-well px-3 py-2 text-xs font-mono outline-none"
             />
           </div>
           <input
             type="password"
             value={ghToken}
-            onChange={e => setGhToken(e.target.value)}
-            placeholder={ghHasToken ? 'GitHub PAT saved (enter to rotate)' : 'GitHub Fine-Grained PAT (Contents: Read & Write)'}
-            className="w-full bg-[#121419] border border-[#2C313D] rounded px-3 py-2 text-xs font-mono text-[#ECEFF4]"
+            onChange={(e) => setGhToken(e.target.value)}
+            placeholder={
+              ghHasToken
+                ? 'GitHub PAT saved (enter to rotate)'
+                : 'GitHub Fine-Grained PAT (Contents: Read & Write)'
+            }
+            className="w-full dial-well px-3 py-2 text-xs font-mono outline-none"
           />
-          <label className="flex items-center gap-2 text-neutral-300 cursor-pointer">
-            <input type="checkbox" checked={ghEnabled} onChange={e => setGhEnabled(e.target.checked)} />
+          <label className="flex items-center gap-2.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={ghEnabled}
+              onChange={(e) => setGhEnabled(e.target.checked)}
+              className="aabit-chk"
+            />
             <span>Enable 1-minute dirty-write watcher (keeps last 5 snapshots, 0 idle commits)</span>
           </label>
           <div className="flex flex-wrap gap-2">
-            <button onClick={handleSaveBackup} className="pd-pusher-orange px-3 py-1.5 text-xs font-mono font-bold uppercase">Save Config</button>
-            <button onClick={handleBackupNow} className="pd-pusher px-3 py-1.5 text-xs font-mono font-bold uppercase">Backup Now</button>
-            <button onClick={handleDownloadJson} className="pd-pusher-mint px-3 py-1.5 text-xs font-mono font-bold uppercase">Download Local JSON</button>
+            <button
+              type="button"
+              onClick={handleSaveBackup}
+              className="pd-pusher-orange px-3 py-1.5 text-xs font-mono font-bold uppercase"
+            >
+              Save Config
+            </button>
+            <button
+              type="button"
+              onClick={handleBackupNow}
+              className="pd-pusher px-3 py-1.5 text-xs font-mono font-bold uppercase"
+            >
+              Backup Now
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadJson}
+              className="pd-pusher-mint px-3 py-1.5 text-xs font-mono font-bold uppercase"
+            >
+              Download Local JSON
+            </button>
           </div>
-          <div className="font-mono text-[11px] text-[#8B92A0]">Status: {ghStatus}</div>
+          <div className="font-mono text-[11px] text-[var(--muted)]">Status: {ghStatus}</div>
         </div>
       </Section>
 
-      {/* ── Session ──────────────────────────────────────────────────────────── */}
+      {/* Session */}
       <Section title="Session" icon={<LogOut size={13} />}>
         <Row
           label="Sign out"
           right={
             <button
+              type="button"
               onClick={handleLogout}
               disabled={loggingOut}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-red-900/50 text-red-400 hover:bg-red-950/30 hover:border-red-800 transition-colors text-xs font-mono font-bold disabled:opacity-40"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-red-900/50 text-red-400 hover:bg-red-950/30 hover:border-red-800 transition-colors text-xs font-mono font-bold disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <LogOut size={12} />
               {loggingOut ? 'Signing out…' : 'Sign out'}
@@ -254,29 +473,173 @@ export const Settings: React.FC = () => {
         />
       </Section>
 
-      <div className="flex gap-4 text-[10px] font-mono text-neutral-700 px-1">
+      <div className="flex gap-4 text-[10px] font-mono text-[var(--muted)] px-1">
         <span>V1.0.0</span>
       </div>
 
-      {showVaultInfo && (
-        <div className="fixed inset-0 z-50 flex justify-center items-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[#0a0a0a] border border-neutral-800 rounded-xl max-w-sm w-full p-5 flex flex-col gap-4">
-            <div className="flex justify-between items-center">
-              <h2 className="text-sm font-bold text-white tracking-widest uppercase">The Experience Vault</h2>
-              <button onClick={() => setShowVaultInfo(false)} className="text-neutral-500 hover:text-white"><X size={14} /></button>
+      {/* Verify Email & Upgrade Login Modal */}
+      {showMigrateModal && (
+        <div
+          className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          onClick={() => setShowMigrateModal(false)}
+        >
+          <div
+            className="pd-pod w-full max-w-md p-6 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
+              <span className="font-mono text-xs font-bold uppercase text-[#4ADE80]">
+                Verify Email &amp; Upgrade Login
+              </span>
+              <button
+                type="button"
+                aria-label="Close modal"
+                onClick={() => setShowMigrateModal(false)}
+                className="text-[var(--muted)] hover:text-[var(--text)]"
+              >
+                <X size={15} />
+              </button>
             </div>
-            <div className="text-xs text-neutral-400 space-y-3 leading-relaxed">
-              <p>Your journal entries are <strong>end-to-end encrypted</strong> using AES-GCM-256 cryptography.</p>
-              <p>Your encryption key is derived directly from your PIN or recovery phrase and never leaves your device. The server only sees locked ciphertext.</p>
-              <p>Because it is a <strong>zero-knowledge architecture</strong>, losing your recovery phrase means permanently losing access to your journal entries.</p>
+
+            {migMsg && (
+              <div
+                className={`p-2.5 rounded border text-xs font-mono ${
+                  migMsg.isErr
+                    ? 'border-red-800/50 bg-red-950/25 text-red-300'
+                    : 'border-emerald-800/50 bg-emerald-950/25 text-emerald-300'
+                }`}
+              >
+                {migMsg.text}
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <label className="block text-[11px] font-mono font-bold text-[var(--muted)]">
+                1. FIX OR CONFIRM YOUR EMAIL
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="email"
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                  className="flex-1 dial-well px-3 py-2 text-xs outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={migBusy}
+                  onClick={handleSaveEmailOnly}
+                  className="pd-pusher px-3 py-2 text-xs font-mono font-bold uppercase disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Save
+                </button>
+              </div>
+              <p className="text-[11px] text-[var(--muted)]">
+                Signed up with a typo email? Fix it here, or click Verify with Google below to adopt your verified Google email.
+              </p>
             </div>
-            <div className="flex justify-end mt-2">
-              <button onClick={() => setShowVaultInfo(false)} className="px-4 py-2 bg-neutral-800 text-white rounded text-xs font-medium hover:bg-neutral-700">Got it</button>
+
+            <div className="space-y-2">
+              <label className="block text-[11px] font-mono font-bold text-[var(--muted)]">
+                2. CHOOSE LOGIN METHOD
+              </label>
+              <label className="dial-well p-3 flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="radio"
+                  name="mig-method"
+                  checked={chosenMethod === 'FIREBASE_ONLY'}
+                  onChange={() => setChosenMethod('FIREBASE_ONLY')}
+                  className="mt-0.5 accent-[#4ADE80]"
+                />
+                <div className="text-xs">
+                  <div className="font-bold">
+                    Google / Firebase Only{' '}
+                    <span className="font-mono text-[10px] text-[#4ADE80] ml-1">(Recommended)</span>
+                  </div>
+                  <div className="text-[var(--muted)] mt-0.5">
+                    Retires your legacy password and protects your account with verified Google sign-in.
+                  </div>
+                </div>
+              </label>
+              <label className="dial-well p-3 flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="radio"
+                  name="mig-method"
+                  checked={chosenMethod === 'HYBRID'}
+                  onChange={() => setChosenMethod('HYBRID')}
+                  className="mt-0.5 accent-[#4ADE80]"
+                />
+                <div className="text-xs">
+                  <div className="font-bold">Firebase + Keep Password</div>
+                  <div className="text-[var(--muted)] mt-0.5">
+                    Links Google / Firebase while keeping email &amp; password active.
+                  </div>
+                </div>
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowMigrateModal(false)}
+                className="pd-pusher px-3 py-2 text-xs font-mono"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={migBusy || !isFirebaseConfigured()}
+                onClick={handleLinkFirebase}
+                className="pd-pusher-mint inline-flex items-center gap-1.5 px-4 py-2 text-xs font-mono font-bold uppercase disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {migBusy && <Loader2 size={13} className="animate-spin" />}
+                <span>
+                  {isFirebaseConfigured()
+                    ? 'Verify with Google & Update'
+                    : 'Configure Firebase Env First'}
+                </span>
+              </button>
             </div>
           </div>
         </div>
       )}
 
+      {/* Vault Info Modal */}
+      {showVaultInfo && (
+        <div
+          className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={() => setShowVaultInfo(false)}
+        >
+          <div
+            className="pd-pod p-5 max-w-md w-full shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck size={16} className="text-emerald-500" />
+                <h2 className="text-sm font-bold font-mono uppercase tracking-wider">
+                  The Experience Vault
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Close vault info"
+                onClick={() => setShowVaultInfo(false)}
+                className="text-[var(--muted)] hover:text-[var(--text)] transition-colors"
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs leading-relaxed text-[var(--muted)]">
+              <p>
+                Your journal is protected by client-side <strong className="text-[var(--text)]">AES-GCM 256-bit</strong> encryption. Every entry is encrypted in your browser before touching the server.
+              </p>
+              <p>
+                Your master key lives only in your browser memory while unlocked and is wrapped by your <strong className="text-[var(--text)]">Vault PIN</strong> and <strong className="text-[var(--text)]">Recovery Phrase</strong>.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

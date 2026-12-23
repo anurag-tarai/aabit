@@ -106,7 +106,7 @@ export const VaultSetupModal = ({ onComplete }: Props) => {
         {/* Header */}
         <div className="flex flex-col items-center gap-2 text-center border-b border-neutral-800 pb-4 relative">
           <Link 
-            to="/sprints"
+            to="/"
             className="absolute top-0 right-0 text-red-500 hover:text-red-400 font-mono text-[10px] flex items-center gap-1 border border-red-950/40 bg-red-950/10 px-2 py-0.5 rounded transition-all cursor-pointer"
           >
              EXIT

@@ -29,7 +29,33 @@ export interface AuthResponse {
   token: string;
   name: string;
   email: string;
+  emailVerified: boolean;
+  loginMethod: 'LEGACY_PASSWORD' | 'FIREBASE_ONLY' | 'HYBRID';
+  firebaseLinked: boolean;
 }
+
+export interface UserAccountStatus {
+  name: string;
+  email: string;
+  emailVerified: boolean;
+  loginMethod: 'LEGACY_PASSWORD' | 'FIREBASE_ONLY' | 'HYBRID';
+  firebaseLinked: boolean;
+}
+
+export const authApi = {
+  login: (email: string, password: string) =>
+    api.post<AuthResponse>('/auth/login', { email, password }).then(r => r.data),
+  register: (email: string, password: string, name?: string) =>
+    api.post<AuthResponse>('/auth/register', { email, password, name }).then(r => r.data),
+  firebaseLogin: (idToken: string) =>
+    api.post<AuthResponse>('/auth/firebase', { idToken }).then(r => r.data),
+  linkFirebase: (idToken: string, loginMethod: 'FIREBASE_ONLY' | 'HYBRID') =>
+    api.post<AuthResponse>('/auth/link-firebase', { idToken, loginMethod }).then(r => r.data),
+  updateEmail: (email: string) =>
+    api.put<AuthResponse>('/auth/email', { email }).then(r => r.data),
+  me: () =>
+    api.get<UserAccountStatus>('/auth/me').then(r => r.data),
+};
 
 export interface VaultMetadata {
   vaultPinWrapped: string | null;

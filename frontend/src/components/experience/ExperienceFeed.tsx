@@ -189,7 +189,7 @@ export const ExperienceFeed: React.FC<ExperienceFeedProps> = ({
   if (feed.length === 0)
     return (
       <p className="text-os-muted text-sm text-center py-8 bg-os-surface/10 rounded-xl border border-dashed border-os-border">
-        No matching experience datasets logged.
+        No journal entries yet.
       </p>
     );
 

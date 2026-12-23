@@ -360,9 +360,9 @@ export const RoadmapsPage: React.FC = () => {
           </div>
         </div>
       ) : (
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <section className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
           {/* Left Column: Projects & Steps */}
-          <div className="lg:col-span-6 pd-pod p-4 space-y-3">
+          <div className="md:col-span-6 pd-pod p-4 space-y-3">
             <div className="flex flex-wrap justify-between items-center gap-2">
               <div className="flex flex-wrap gap-1.5">
                 {projects.map(p => (
@@ -440,7 +440,7 @@ export const RoadmapsPage: React.FC = () => {
           </div>
 
           {/* Right Column: Studio + Activity Log + Quick Reference */}
-          <div className="lg:col-span-6 space-y-4">
+          <div className="md:col-span-6 space-y-4">
             {activeStep && (
               <div className="pd-pod p-4 space-y-3">
                 <div className="flex flex-wrap justify-between items-start gap-2">
@@ -491,7 +491,10 @@ export const RoadmapsPage: React.FC = () => {
             <div className="pd-pod p-4 space-y-2.5">
               <div className="flex flex-wrap justify-between items-center gap-2">
                 <span className="font-mono text-xs font-bold">STUDIO ACTIVITY LOG</span>
-                <span className="font-mono text-xs font-bold text-[#4ADE80]">TOTAL INVESTED: {totalStr} · {currentProject.activityLogs.length} SESSIONS</span>
+                <span className="font-mono text-xs font-bold text-[#4ADE80]">
+                  TOTAL INVESTED: {totalStr} · {currentProject.activityLogs.length}{' '}
+                  {currentProject.activityLogs.length === 1 ? 'SESSION' : 'SESSIONS'}
+                </span>
               </div>
               <div className="dial-well p-3 space-y-2 max-h-60 overflow-y-auto custom-scrollbar">
                 {currentProject.activityLogs.length === 0 ? (
@@ -536,13 +539,13 @@ export const RoadmapsPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
-            <div className="lg:col-span-9 p-5 flex items-center justify-center bg-[#080A0D]">
-              <div className="w-full max-w-5xl aspect-video rounded-md overflow-hidden border border-[#2A2F3A]">
+          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+            <div className="lg:col-span-9 min-h-0 p-4 flex items-center justify-center bg-[#080A0D] overflow-hidden">
+              <div className="w-full max-w-4xl max-h-full aspect-video rounded-md overflow-hidden border border-[#2A2F3A]">
                 {renderMedia(activeStep)}
               </div>
             </div>
-            <div className="lg:col-span-3 bg-[#14171D] border-l border-[#262B35] p-5 flex flex-col justify-between gap-4 overflow-y-auto">
+            <div className="lg:col-span-3 min-h-0 bg-[#14171D] border-l border-[#262B35] p-5 flex flex-col justify-between gap-4 overflow-y-auto">
               <div className="space-y-3">
                 <div className="dial-well p-3 text-xs text-[#D1D5DB]">
                   <div className="font-mono text-xs text-[#8B92A0] mb-1">ASSIGNMENT</div>
@@ -574,7 +577,7 @@ export const RoadmapsPage: React.FC = () => {
 
       {/* Import JSON Modal */}
       {importOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="pd-pod w-full max-w-2xl p-5 space-y-3">
             <div className="flex justify-between items-center">
               <span className="font-mono text-xs font-bold">IMPORT ROADMAP JSON BLUEPRINT (SAVED AS DRAFT)</span>

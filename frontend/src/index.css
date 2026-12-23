@@ -2,48 +2,99 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --n-50: #ECEFF4; --n-100: #D8DEE9; --n-200: #CBD2DF; --n-300: #A0A7B4;
-  --n-400: #8B92A0; --n-500: #6E7685; --n-600: #4C5362; --n-700: #2A2F3A;
-  --n-800: #22262F; --n-900: #1B1E25; --n-950: #121419;
-  --bg: #121419; --surface: #1B1E25; --border: #2A2F3A; --muted: #8B92A0; --text: #ECEFF4;
-  --white: #ECEFF4; --black: #0B0D11;
+:root,
+[data-theme="matte-charcoal"],
+[data-theme="default"] {
+  --bg: #121419;
+  --bg-grad: radial-gradient(1100px 500px at 50% -15%, #1E222B 0%, #14161B 60%, #121419 100%);
+  --surface: #1B1E25;
+  --well: #121419;
+  --border: #2A2F3A;
+  --well-border: #242933;
+  --muted: #8B92A0;
+  --text: #ECEFF4;
+  --pusher-bg: #22262F;
+  --pusher-border: #323744;
+  --pusher-hover: #282D38;
+}
+
+[data-theme="matte-teal"] {
+  --bg: #0D171A;
+  --bg-grad: radial-gradient(1100px 500px at 50% -15%, #142A30 0%, #0F1D21 60%, #0D171A 100%);
+  --surface: #142227;
+  --well: #0E191D;
+  --border: #223840;
+  --well-border: #1C2F36;
+  --muted: #86A7A8;
+  --text: #E6F4F1;
+  --pusher-bg: #192C33;
+  --pusher-border: #26424C;
+  --pusher-hover: #203740;
+}
+
+[data-theme="midnight-purple"] {
+  --bg: #12101B;
+  --bg-grad: radial-gradient(1100px 500px at 50% -15%, #231C3A 0%, #161224 60%, #12101B 100%);
+  --surface: #1B1829;
+  --well: #12101B;
+  --border: #2E2845;
+  --well-border: #26213A;
+  --muted: #9890B5;
+  --text: #EFEBFD;
+  --pusher-bg: #241F36;
+  --pusher-border: #373052;
+  --pusher-hover: #2D2744;
+}
+
+[data-theme="light-classic"] {
+  --bg: #F1F5F9;
+  --bg-grad: radial-gradient(1100px 500px at 50% -15%, #FFFFFF 0%, #F1F5F9 70%);
+  --surface: #FFFFFF;
+  --well: #F8FAFC;
+  --border: #CBD5E1;
+  --well-border: #E2E8F0;
+  --muted: #475569;
+  --text: #0F172A;
+  --pusher-bg: #F1F5F9;
+  --pusher-border: #CBD5E1;
+  --pusher-hover: #E2E8F0;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: #121419;
-  background-image: radial-gradient(1100px 500px at 50% -15%, #1E222B 0%, #14161B 60%, #121419 100%);
+  background-color: var(--bg);
+  background-image: var(--bg-grad);
   background-attachment: fixed;
-  color: #ECEFF4;
+  color: var(--text);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .pd-pod {
-  background: #1B1E25;
-  border: 1px solid #2A2F3A;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 8px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .dial-well {
-  background: #121419;
-  border: 1px solid #242933;
+  background: var(--well);
+  border: 1px solid var(--well-border);
   border-radius: 6px;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.38);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 
 .pd-pusher {
   cursor: pointer;
   border-radius: 5px;
-  background: #22262F;
-  color: #ECEFF4;
-  border: 1px solid #323744;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  background: var(--pusher-bg);
+  color: var(--text);
+  border: 1px solid var(--pusher-border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
   transition: background 0.12s ease, border-color 0.12s ease;
 }
-.pd-pusher:hover { background: #282D38; border-color: #464D5E; }
+.pd-pusher:hover { background: var(--pusher-hover); border-color: var(--muted); }
 
 .pd-pusher-orange {
   cursor: pointer;
@@ -114,7 +165,34 @@ tr.row-hi td.col-hi { background: rgba(255, 71, 26, 0.11) !important; }
 .custom-scrollbar::-webkit-scrollbar-track { background: #121419; border-radius: 4px; }
 .custom-scrollbar::-webkit-scrollbar-thumb { background: #2A2F3A; border-radius: 4px; }
 
-/* No-Excuse Streak Broken: Red Warning Theme Everywhere */
+/* Custom dark styled checkbox */
+.aabit-chk {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--well);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.aabit-chk:checked {
+  background: #4ADE80;
+  border-color: #4ADE80;
+}
+.aabit-chk:checked::after {
+  content: "";
+  width: 8px;
+  height: 4px;
+  border-left: 2px solid #0B0D11;
+  border-bottom: 2px solid #0B0D11;
+  transform: rotate(-45deg) translateY(-1px);
+}
+
+/* No-Excuse / Task Warning: Red Warning Theme Everywhere */
 .aabit-red-alert {
   background-color: #16090B !important;
   background-image: radial-gradient(1200px 550px at 50% -10%, rgba(255, 59, 48, 0.24) 0%, rgba(110, 14, 18, 0.14) 45%, #12090B 100%) !important;

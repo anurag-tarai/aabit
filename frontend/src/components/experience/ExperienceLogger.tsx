@@ -121,6 +121,14 @@ export const ExperienceLogger = ({
               setShowDropdown(true);
             }}
             onFocus={() => setShowDropdown(true)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && tagInput.trim()) {
+                e.preventDefault();
+                handleAddTag(tagInput);
+              } else if (e.key === 'Escape') {
+                setShowDropdown(false);
+              }
+            }}
             placeholder="Search or create tags..."
             className="bg-transparent text-sm w-full outline-none placeholder-os-muted text-white"
           />

@@ -26,4 +26,19 @@ public class User {
 
     @Column(name = "password_hash")
     private String passwordHash;
+
+    @Column(name = "firebase_uid", unique = true, length = 128)
+    private String firebaseUid;
+
+    @Column(name = "email_verified", nullable = false)
+    private Boolean emailVerified = false;
+
+    @Column(name = "login_method", nullable = false, length = 24)
+    private String loginMethod = "LEGACY_PASSWORD";
+
+    @PrePersist
+    void onCreate() {
+        if (emailVerified == null) emailVerified = false;
+        if (loginMethod == null || loginMethod.isBlank()) loginMethod = "LEGACY_PASSWORD";
+    }
 }

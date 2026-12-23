@@ -682,7 +682,7 @@ export const TrackerPage: React.FC = () => {
 
       {/* JSON Blueprint Modal */}
       {importOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="pd-pod w-full max-w-2xl p-5 space-y-3">
             <div className="flex justify-between items-center">
               <span className="font-mono text-xs font-bold">

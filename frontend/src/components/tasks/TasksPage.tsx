@@ -426,7 +426,7 @@ export const TasksPage = () => {
       {/* Status Bar (when all clear; when warning is active, MainLayout displays the global Red Warning banner) */}
       {(!gate || !gate.locked) && <GateBanner gate={gate} />}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)_320px] gap-4 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-[230px_minmax(0,1fr)_290px] xl:grid-cols-[250px_minmax(0,1fr)_320px] gap-4 items-start">
         {/* Left Sidebar: Gate Meters + Categories */}
         <aside className="space-y-4 lg:sticky lg:top-6">
           <div className="pd-pod p-3.5 space-y-3">
@@ -627,7 +627,7 @@ export const TasksPage = () => {
 
       {/* Add / Edit Task Modal */}
       {showAdd && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="pd-pod w-full max-w-lg p-5 space-y-3">
             <div className="flex justify-between items-center">
               <div className="font-mono text-xs font-bold uppercase tracking-wider text-[#FF471A]">
@@ -756,7 +756,7 @@ export const TasksPage = () => {
                   type="checkbox"
                   checked={tAllowReschedule}
                   onChange={(e) => setTAllowReschedule(e.target.checked)}
-                  className="accent-[#4ADE80]"
+                  className="aabit-chk"
                 />
                 Allow reschedule (before deadline &amp; before lock)
               </label>
@@ -795,7 +795,7 @@ export const TasksPage = () => {
 
       {/* New Category Modal */}
       {showCat && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="pd-pod w-full max-w-sm p-5 space-y-3">
             <div className="flex justify-between items-center">
               <div className="font-mono text-xs font-bold uppercase tracking-wider text-[#4ADE80]">
@@ -1026,7 +1026,7 @@ const TaskTicket = ({
                   type="checkbox"
                   checked={s.done}
                   onChange={() => onToggleSubtask(s.id)}
-                  className="accent-[#4ADE80] cursor-pointer"
+                  className="aabit-chk"
                 />
                 <span className={`flex-1 truncate ${s.done ? 'line-through text-[#6E7685]' : 'text-[#ECEFF4]'}`}>
                   {s.title}
@@ -1072,9 +1072,15 @@ const TaskTicket = ({
 
       <div className="w-[112px] border-l border-dashed border-[#323744] flex flex-col items-center justify-center gap-1.5 p-2 flex-shrink-0">
         {running ? (
-          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[#4ADE80] font-bold">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#4ADE80]" /> RUNNING
-          </span>
+          task.isPaused ? (
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[#FB923C] font-bold">
+              <Pause size={10} /> PAUSED
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[#4ADE80] font-bold">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#4ADE80]" /> RUNNING
+            </span>
+          )
         ) : (
           <button
             disabled={!allowed}
@@ -1444,8 +1450,10 @@ const CompleteModal = ({
         <div className={`inline-flex items-center gap-1.5 text-[11px] font-mono ${late ? 'text-[#FF6B47]' : 'text-[#4ADE80]'}`}>
           {late ? <AlertTriangle size={12} /> : <CheckCircle2 size={12} />}
           <span>
-            {late ? 'Submitted after deadline' : 'Submitted before deadline'} · estimate{' '}
-            {diff > 0 ? 'under' : 'over'}-shot by {fmtClock(Math.abs(diff))}
+            {late ? 'Submitted after deadline' : 'Submitted before deadline'} ·{' '}
+            {diff > 0
+              ? `${fmtClock(diff)} over estimate`
+              : `${fmtClock(Math.abs(diff))} under estimate`}
           </span>
         </div>
         <textarea

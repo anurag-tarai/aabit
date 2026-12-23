@@ -330,7 +330,7 @@ public class TaskService {
                 .orElseThrow(() -> new ResourceNotFoundException("Subtask not found."));
         TaskItem task = getTask(userId, sub.getTaskId());
         sub.setDone(!Boolean.TRUE.equals(sub.getDone()));
-        subtaskRepo.save(sub);
+        subtaskRepo.saveAndFlush(sub);
         dirtyTracker.markDirty(userId);
         TaskCategory cat = categoryRepo.findByIdAndUserId(task.getCategoryId(), userId).orElse(null);
         return toTaskResponse(task, cat, gateService.evaluateGate(userId), now);

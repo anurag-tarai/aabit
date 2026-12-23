@@ -80,7 +80,7 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
       </button>
 
       {isOpen && (
-        <div className="absolute top-full left-0 mt-2 w-72 bg-neutral-900 border border-neutral-800 rounded-xl shadow-2xl p-4 z-50 animate-in fade-in duration-100">
+        <div className="absolute bottom-full left-0 mb-2 w-72 bg-neutral-900 border border-neutral-800 rounded-xl shadow-2xl p-4 z-50 animate-in fade-in duration-100">
           <CustomCalendar
             viewDate={viewDate}
             setViewDate={setViewDate}

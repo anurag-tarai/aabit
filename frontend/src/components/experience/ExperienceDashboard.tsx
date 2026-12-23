@@ -162,7 +162,7 @@ export const ExperienceDashboard = () => {
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight">Journal</h1>
           <p className="text-sm text-neutral-500 mt-1">
-            {stats.totalLifetimeLogs} entries · {stats.currentMonthLogs} this month
+            {stats.totalLifetimeLogs} {stats.totalLifetimeLogs === 1 ? 'entry' : 'entries'} · {stats.currentMonthLogs} this month
           </p>
         </div>
         <button
@@ -231,7 +231,7 @@ export const ExperienceDashboard = () => {
         setActiveTagFilter={setActiveTagFilter}
       />
 
-      {hasMore && (
+      {hasMore && feed.length > 0 && (
         <button onClick={loadMoreEntries} disabled={loadingMore}
           className="w-full py-2.5 flex items-center justify-center gap-2 text-xs text-neutral-600 hover:text-neutral-300 border border-neutral-800 hover:border-neutral-700 rounded-lg transition-all">
           {loadingMore ? 'Loading...' : <><ChevronDown size={14} /> Load older entries</>}

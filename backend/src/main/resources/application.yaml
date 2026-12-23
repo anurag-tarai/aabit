@@ -49,6 +49,8 @@ springdoc:
   swagger-ui.path: /swagger-ui.html
 
 aabit:
+  firebase:
+    project-id: ${FIREBASE_PROJECT_ID:}
   auth:
     # Generate a secure 256-bit string key for signature validation tokens
     jwt-secret: ${AABIT_AUTH_JWT_SECRET}

@@ -336,6 +336,11 @@ public class TrackerService {
 
     @Transactional
     public List<RuleResponse> saveRules(UUID userId, SaveRulesRequest req) {
+        for (RuleItem item : req.rules()) {
+            if (item.content() == null || item.content().trim().isEmpty()) {
+                throw new IllegalArgumentException("Rule content cannot be blank.");
+            }
+        }
         ruleRepo.deleteByUserId(userId);
         List<ArcRule> saved = new ArrayList<>();
         int idx = 0;
