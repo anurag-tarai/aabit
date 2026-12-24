@@ -8,6 +8,9 @@ import {
   CheckSquare,
   Compass,
   ListTodo,
+  Orbit,
+  Maximize2,
+  Minimize2,
   AlertTriangle,
   ArrowUpRight,
 } from 'lucide-react';
@@ -63,11 +66,17 @@ const FloatingDock = ({
   redAlert,
   isLegacyOrUnverified,
   userName,
+  focusMode,
+  onToggleFocusMode,
+  onExpandedChange,
 }: {
   gate: TaskGateStatus | null;
   redAlert: boolean;
   isLegacyOrUnverified: boolean;
   userName: string;
+  focusMode: boolean;
+  onToggleFocusMode: () => void;
+  onExpandedChange: (open: boolean) => void;
 }) => {
   const [pos, setPos] = useState<Position>(loadPosition);
   const [expanded, setExpanded] = useState(false);
@@ -87,6 +96,10 @@ const FloatingDock = ({
     currentPos.current = pos;
   }, [pos]);
 
+  useEffect(() => {
+    onExpandedChange(expanded);
+  }, [expanded, onExpandedChange]);
+
   // Close panel on outside click/tap or Escape
   useEffect(() => {
     if (!expanded) return;
@@ -97,7 +110,10 @@ const FloatingDock = ({
       }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setExpanded(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setExpanded(false);
+      }
     };
     document.addEventListener('mousedown', onOutside);
     document.addEventListener('touchstart', onOutside);
@@ -203,6 +219,7 @@ const FloatingDock = ({
     { path: '/', icon: CheckSquare, label: 'Tracker' },
     { path: '/tasks', icon: ListTodo, label: 'Tasks' },
     { path: '/roadmaps', icon: Compass, label: 'Roadmaps' },
+    { path: '/timeline', icon: Orbit, label: 'Time Line' },
     { path: '/journal', icon: Activity, label: 'Journal' },
     { path: '/settings', icon: Settings, label: 'Settings' },
   ];
@@ -328,6 +345,33 @@ const FloatingDock = ({
             );
           })}
         </div>
+
+        {/* Global Focus Fullscreen toggle */}
+        <div className="mt-1.5 pt-1.5 px-2 border-t border-[var(--border)]/80">
+          <button
+            type="button"
+            role="menuitem"
+            tabIndex={expanded ? 0 : -1}
+            aria-pressed={focusMode}
+            aria-label={focusMode ? 'Exit focus fullscreen mode' : 'Enter focus fullscreen mode'}
+            onClick={() => {
+              onToggleFocusMode();
+              setExpanded(false);
+            }}
+            className={`group w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-mono transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4ADE80]/60 ${
+              focusMode
+                ? 'bg-[var(--well)] text-[#4ADE80] font-bold border border-[var(--border)] shadow-sm'
+                : 'text-[var(--muted)] border border-transparent hover:text-[var(--text)] hover:bg-[var(--well)]/60'
+            }`}
+          >
+            {focusMode ? (
+              <Minimize2 size={14} className="flex-shrink-0" />
+            ) : (
+              <Maximize2 size={14} className="flex-shrink-0 transition-transform duration-150 group-hover:scale-110" />
+            )}
+            <span className="truncate">{focusMode ? 'Exit Focus' : 'Focus Mode'}</span>
+          </button>
+        </div>
       </div>
 
       {/* ── Draggable glass toggle button with icon morph ──────────────────── */}
@@ -391,8 +435,31 @@ export const MainLayout = () => {
   const [noExcuse, setNoExcuse] = useState<NoExcuseStatusResponse | null>(null);
   const [userName, setUserName] = useState('USER');
   const [isLegacyOrUnverified, setIsLegacyOrUnverified] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const dockExpandedRef = useRef(false);
   const navigate = useNavigate();
   const location = useLocation();
+
+  const handleDockExpandedChange = useCallback((open: boolean) => {
+    dockExpandedRef.current = open;
+  }, []);
+
+  const toggleFocusMode = useCallback(() => {
+    setFocusMode((prev) => !prev);
+  }, []);
+
+  // Exit Focus Mode on Escape only when no modal/drawer/dock menu handles it first
+  useEffect(() => {
+    if (!focusMode) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
+      if (dockExpandedRef.current) return;
+      setFocusMode(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [focusMode]);
 
   useEffect(() => {
     const syncProfile = () => {
@@ -456,22 +523,50 @@ export const MainLayout = () => {
   const taskWarn = Boolean(gate?.locked);
   const habitWarn = Boolean(noExcuse?.redWarning);
   const redAlert = taskWarn || habitWarn;
+  const showRedAlert = redAlert && !focusMode;
+  const isTimelineRoute = location.pathname === '/timeline';
+
+  const containerClass = isTimelineRoute
+    ? 'w-full max-w-none px-0 py-0'
+    : focusMode
+    ? 'w-full max-w-none px-4 py-4'
+    : 'w-full max-w-7xl mx-auto px-2 sm:px-4 md:px-6 py-4 md:py-6';
 
   return (
     <div
       className={`min-h-screen font-sans selection:bg-[#252933] selection:text-white transition-colors duration-300 ${
-        redAlert ? 'aabit-red-alert' : ''
-      }`}
+        showRedAlert ? 'aabit-red-alert' : ''
+      } ${focusMode ? 'aabit-focus-mode' : ''}`}
     >
       <FloatingDock
         gate={gate}
-        redAlert={redAlert}
+        redAlert={showRedAlert}
         isLegacyOrUnverified={isLegacyOrUnverified}
         userName={userName}
+        focusMode={focusMode}
+        onToggleFocusMode={toggleFocusMode}
+        onExpandedChange={handleDockExpandedChange}
       />
-      <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 md:px-6 py-4 md:py-6">
-        {redAlert && (
-          <div className="mb-4 rounded-lg border border-[#FF471A]/70 bg-[#2A0D10]/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-[0_0_24px_rgba(255,71,26,0.2)]">
+
+      {focusMode && (
+        <button
+          type="button"
+          onClick={() => setFocusMode(false)}
+          aria-label="Exit focus fullscreen mode (Escape)"
+          className="fixed top-3 right-3 z-50 inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/92 px-3.5 py-1.5 font-mono text-[10px] font-bold tracking-wider uppercase text-[var(--text)] backdrop-blur-md shadow-[0_10px_28px_rgba(0,0,0,0.45)] hover:bg-[var(--well)] hover:border-[var(--muted)] transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4ADE80]/60"
+        >
+          <Minimize2 size={12} className="text-[#4ADE80]" />
+          <span>EXIT FOCUS (ESC)</span>
+        </button>
+      )}
+
+      <div className={containerClass}>
+        {showRedAlert && (
+          <div
+            className={`${
+              isTimelineRoute ? 'mx-2 sm:mx-4 md:mx-6 mt-4 mb-2' : 'mb-4'
+            } rounded-lg border border-[#FF471A]/70 bg-[#2A0D10]/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-[0_0_24px_rgba(255,71,26,0.2)]`}
+          >
             <div className="flex items-start sm:items-center gap-2.5 text-xs">
               <AlertTriangle size={15} className="text-[#FF6B47] flex-shrink-0 mt-0.5 sm:mt-0" />
               <div className="space-y-0.5">

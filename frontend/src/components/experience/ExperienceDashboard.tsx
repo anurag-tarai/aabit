@@ -177,31 +177,35 @@ export const ExperienceDashboard = () => {
       <ExperienceLogger onLogSuccess={triggerGlobalSystemSync} />
 
       {/* ── Filter bar ── */}
-      <div className="flex flex-col gap-2">
+      <div className="pd-pod relative z-30 p-3 flex flex-col gap-2">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
           <div className="relative">
-            <div className="flex items-center gap-2 bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-2 focus-within:border-neutral-600 transition-colors">
-              <Search size={14} className="text-neutral-600 flex-shrink-0" />
+            <div className="dial-well flex items-center gap-2 px-3 py-2.5 focus-within:border-[var(--muted)] transition-colors">
+              <Search size={14} className="text-[var(--muted)] flex-shrink-0" />
               <CustomInput
                 type="text"
                 value={searchTagInput}
                 onChange={e => { setSearchTagInput(e.target.value); setShowSearchDropdown(true); }}
                 onFocus={() => setShowSearchDropdown(true)}
+                onKeyDown={e => { if (e.key === 'Escape') setShowSearchDropdown(false); }}
                 placeholder="Filter by tag..."
-                className="bg-transparent text-sm outline-none text-white w-full placeholder-neutral-600"
+                className="bg-transparent text-sm outline-none text-[var(--text)] w-full placeholder:text-[var(--muted)]"
               />
             </div>
             {showSearchDropdown && searchTagInput && (
-              <div className="absolute top-full left-0 w-full mt-1 bg-neutral-900 border border-neutral-800 rounded-lg shadow-xl z-20 max-h-48 overflow-y-auto">
+              <div className="opaque-dropdown absolute top-full left-0 w-full mt-1.5 rounded-lg z-50 max-h-48 overflow-y-auto py-1">
                 {filteredSearchTags.length > 0
                   ? filteredSearchTags.map(tag => (
-                      <button key={tag.id}
+                      <button
+                        key={tag.id}
+                        type="button"
                         onClick={() => { setActiveTagFilter(tag.name); setSearchTagInput(''); setShowSearchDropdown(false); }}
-                        className="w-full text-left px-4 py-2 text-sm hover:bg-neutral-800 transition-colors flex items-center gap-2 text-neutral-300">
-                        <Hash size={13} className="text-neutral-600" />{tag.name}
+                        className="w-full text-left px-4 py-2 text-sm hover:bg-[var(--well)] transition-colors flex items-center gap-2 text-[var(--text)] cursor-pointer"
+                      >
+                        <Hash size={13} className="text-[var(--muted)]" />{tag.name}
                       </button>
                     ))
-                  : <div className="px-4 py-2.5 text-sm text-neutral-600">No matching tags.</div>
+                  : <div className="px-4 py-2.5 text-sm text-[var(--muted)]">No matching tags.</div>
                 }
               </div>
             )}
@@ -210,11 +214,16 @@ export const ExperienceDashboard = () => {
         </div>
 
         {activeTagFilter && (
-          <div className="flex items-center gap-2 text-xs text-neutral-400">
+          <div className="flex items-center gap-2 text-xs text-[var(--muted)]">
             <span>Filtered by</span>
-            <span className="flex items-center gap-1.5 bg-neutral-900 border border-neutral-800 px-2.5 py-1 rounded-full">
+            <span className="flex items-center gap-1.5 bg-[var(--well)] border border-[var(--border)] text-[var(--text)] px-2.5 py-1 rounded-full">
               #{activeTagFilter}
-              <button onClick={() => { setActiveTagFilter(null); setSearchTagInput(''); }} className="hover:text-white transition-colors">
+              <button
+                type="button"
+                onClick={() => { setActiveTagFilter(null); setSearchTagInput(''); }}
+                className="text-[var(--muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                aria-label={`Clear ${activeTagFilter} tag filter`}
+              >
                 <XCircle size={12} />
               </button>
             </span>
@@ -223,13 +232,15 @@ export const ExperienceDashboard = () => {
       </div>
 
       {/* ── Timeline feed ── */}
-      <ExperienceFeed
-        feed={feed}
-        loading={loading}
-        allTags={allTags}
-        onMutationRequired={triggerGlobalSystemSync}
-        setActiveTagFilter={setActiveTagFilter}
-      />
+      <div className="relative z-10">
+        <ExperienceFeed
+          feed={feed}
+          loading={loading}
+          allTags={allTags}
+          onMutationRequired={triggerGlobalSystemSync}
+          setActiveTagFilter={setActiveTagFilter}
+        />
+      </div>
 
       {hasMore && feed.length > 0 && (
         <button onClick={loadMoreEntries} disabled={loadingMore}

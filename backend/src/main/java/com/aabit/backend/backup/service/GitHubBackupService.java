@@ -9,6 +9,8 @@ import com.aabit.backend.tasks.repository.TaskCategoryRepository;
 import com.aabit.backend.tasks.repository.TaskGateStateRepository;
 import com.aabit.backend.tasks.repository.TaskItemRepository;
 import com.aabit.backend.tasks.repository.TaskSubtaskRepository;
+import com.aabit.backend.timeline.repository.TimelineEventRepository;
+import com.aabit.backend.timeline.repository.TimelineHighlightRepository;
 import com.aabit.backend.tracker.repository.ArcRuleRepository;
 import com.aabit.backend.tracker.repository.TrackerDailyLogRepository;
 import com.aabit.backend.tracker.repository.TrackerHabitRepository;
@@ -49,6 +51,8 @@ public class GitHubBackupService {
     private final TaskItemRepository taskItemRepo;
     private final TaskSubtaskRepository taskSubtaskRepo;
     private final TaskGateStateRepository taskGateRepo;
+    private final TimelineEventRepository timelineEventRepo;
+    private final TimelineHighlightRepository timelineHighlightRepo;
     private final ObjectMapper objectMapper;
 
     private final HttpClient httpClient = HttpClient.newHttpClient();
@@ -132,6 +136,8 @@ public class GitHubBackupService {
             var taskSubtasks = taskIds.isEmpty() ? List.of()
                     : taskSubtaskRepo.findByTaskIdInOrderBySortOrderAscCreatedAtAsc(taskIds);
             var taskGateState = taskGateRepo.findById(userId).orElse(null);
+            var timelineEvents = timelineEventRepo.findByUserIdOrderByEventDateAscCreatedAtAsc(userId);
+            var timelineHighlights = timelineHighlightRepo.findByUserIdOrderByHighlightDateAsc(userId);
 
             Map<String, Object> payload = new LinkedHashMap<>();
             payload.put("exportedAt", OffsetDateTime.now(ZoneOffset.UTC).toString());
@@ -147,6 +153,8 @@ public class GitHubBackupService {
             payload.put("taskItems", taskItems);
             payload.put("taskSubtasks", taskSubtasks);
             payload.put("taskGateState", taskGateState);
+            payload.put("timelineEvents", timelineEvents);
+            payload.put("timelineHighlights", timelineHighlights);
 
             return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(payload);
         } catch (Exception e) {

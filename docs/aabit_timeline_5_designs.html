@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aabit — Time Line (5 Animated Designs)</title>
+  <style>
+    :root {
+      --bg: #0D0F14;
+      --bg-2: #121419;
+      --surface: #181C24;
+      --well: #111318;
+      --border: #262B35;
+      --border-strong: #323846;
+      --text: #ECEFF4;
+      --muted: #8B92A0;
+      --orange: #FF471A;
+      --mint: #4ADE80;
+      --amber: #F59E0B;
+      --sky: #38BDF8;
+      --violet: #A78BFA;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body {
+      background:
+        radial-gradient(ellipse at 20% 0%, rgba(74, 222, 128, 0.05), transparent 45%),
+        radial-gradient(ellipse at 85% 10%, rgba(167, 139, 250, 0.06), transparent 45%),
+        radial-gradient(ellipse at 50% 100%, rgba(255, 71, 26, 0.05), transparent 50%),
+        var(--bg);
+    }
+
+    .mono { font-family: var(--font-mono); }
+    .muted { color: var(--muted); }
+    .hidden { display: none !important; }
+
+    /* ─── Sticky Header ───────────────────────────────────────────────────── */
+    header.topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(13, 15, 20, 0.92);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .topbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+    }
+    .brand-badge {
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: var(--well);
+      border: 1px solid var(--border-strong);
+      color: var(--mint);
+      font-size: 10px;
+      letter-spacing: 0.06em;
+    }
+    .design-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .dtab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 7px;
+      background: #151821;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .dtab:hover { color: var(--text); border-color: var(--border-strong); }
+    .dtab.active {
+      background: rgba(74, 222, 128, 0.11);
+      border-color: rgba(74, 222, 128, 0.6);
+      color: var(--mint);
+    }
+
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+    }
+    .legend-items {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+    .leg { display: inline-flex; align-items: center; gap: 6px; }
+    .leg-dot { width: 9px; height: 9px; border-radius: 999px; display: inline-block; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      background: #1D212B;
+      border: 1px solid #303644;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .btn:hover { background: #262C39; border-color: #464E61; }
+    .btn-orange { background: var(--orange); border-color: #FF623B; color: #FFFFFF; }
+    .btn-orange:hover { background: #EA3D13; }
+    .btn-mint { background: rgba(74, 222, 128, 0.12); border-color: rgba(74, 222, 128, 0.52); color: var(--mint); }
+    .btn-mint:hover { background: rgba(74, 222, 128, 0.22); }
+    .btn-violet { background: rgba(167, 139, 250, 0.12); border-color: rgba(167, 139, 250, 0.52); color: var(--violet); }
+
+    /* ─── Stage Shell ─────────────────────────────────────────────────────── */
+    .stage-meta {
+      max-width: 1440px;
+      margin: 18px auto 0;
+      padding: 0 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .stage-title { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+    .stage-sub { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+
+    .h-scroll {
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 18px 24px 36px;
+      cursor: grab;
+      scrollbar-color: #2B313F transparent;
+    }
+    .h-scroll:active { cursor: grabbing; }
+    .h-scroll::-webkit-scrollbar { height: 8px; }
+    .h-scroll::-webkit-scrollbar-thumb { background: #2B313F; border-radius: 999px; }
+
+    /* ─── Keyframes ───────────────────────────────────────────────────────── */
+    @keyframes floatSoft {
+      0%, 100% { transform: translate(-50%, -50%) translateY(0px); }
+      50% { transform: translate(-50%, -50%) translateY(-10px); }
+    }
+    @keyframes floatCard {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    @keyframes dashFlow {
+      from { stroke-dashoffset: 36; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes pulseToday {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255, 71, 26, 0.5), 0 0 28px rgba(255, 71, 26, 0.28); }
+      50% { box-shadow: 0 0 0 12px rgba(255, 71, 26, 0), 0 0 42px rgba(255, 71, 26, 0.42); }
+    }
+    @keyframes pulseHoliday {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(167, 139, 250, 0.42), 0 0 26px rgba(56, 189, 248, 0.22); }
+      50% { box-shadow: 0 0 0 10px rgba(167, 139, 250, 0), 0 0 38px rgba(167, 139, 250, 0.36); }
+    }
+    @keyframes orbitSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes chevronPulse {
+      0%, 100% { opacity: 0.22; transform: translateX(-2px); }
+      50% { opacity: 1; transform: translateX(3px); }
+    }
+    @keyframes waveShift {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-16px); }
+    }
+
+    /* ─── Shared Canvas ───────────────────────────────────────────────────── */
+    .canvas-box {
+      position: relative;
+      margin: 0 auto;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background:
+        radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.018), transparent 70%),
+        linear-gradient(180deg, #10131A 0%, #0C0E13 100%);
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.48);
+    }
+    .grid-dots {
+      background-image: radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+      background-size: 26px 26px;
+    }
+
+    /* Node Styles by Day Type */
+    .orb-node {
+      position: absolute;
+      border-radius: 999px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      transition: filter 0.16s ease, border-color 0.16s ease;
+      animation: floatSoft var(--fdur, 4.8s) ease-in-out var(--fdel, 0s) infinite;
+    }
+    .orb-node:hover { filter: brightness(1.18); z-index: 20 !important; }
+    .orb-node.selected { outline: 2px solid #FFFFFF; outline-offset: 4px; z-index: 25 !important; }
+
+    .node-past {
+      background: radial-gradient(circle at 35% 30%, #1F2937, #12161E);
+      border: 2px solid var(--mint);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5), 0 0 18px rgba(74, 222, 128, 0.18);
+    }
+    .node-past-low {
+      background: radial-gradient(circle at 35% 30%, #241C1B, #131113);
+      border: 2px solid rgba(255, 71, 26, 0.7);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5), 0 0 16px rgba(255, 71, 26, 0.16);
+    }
+    .node-today {
+      background: radial-gradient(circle at 35% 30%, #3A1912, #181010);
+      border: 2.5px solid var(--orange);
+      animation: floatSoft 3.8s ease-in-out infinite, pulseToday 2.2s ease-in-out infinite;
+    }
+    .node-weekday {
+      background: #141821;
+      border: 2px dashed #475569;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+    }
+    .node-weekend {
+      background: radial-gradient(circle at 35% 30%, #2A2112, #15130E);
+      border: 2px solid var(--amber);
+      box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.1), 0 10px 26px rgba(0, 0, 0, 0.45);
+    }
+    .node-holiday {
+      background: radial-gradient(circle at 35% 30%, #251C3A, #121526);
+      border: 2.5px solid var(--violet);
+      animation: floatSoft 4.2s ease-in-out -0.8s infinite, pulseHoliday 2.6s ease-in-out infinite;
+    }
+
+    .orb-day { font-family: var(--font-mono); font-size: 21px; font-weight: 900; line-height: 1; }
+    .orb-dow { font-family: var(--font-mono); font-size: 9px; font-weight: 700; letter-spacing: 0.08em; color: var(--muted); margin-top: 2px; }
+    .orb-def { font-family: var(--font-mono); font-size: 9px; font-weight: 800; margin-top: 3px; }
+
+    .node-tag {
+      position: absolute;
+      white-space: nowrap;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      pointer-events: none;
+      border: 1px solid var(--border-strong);
+      background: #14171D;
+    }
+
+    /* Animated SVG String Arrows */
+    .flow-line {
+      stroke-dasharray: 8 10;
+      animation: dashFlow 1.5s linear infinite;
+    }
+
+    /* ─── Design 2: Chrono Rail ───────────────────────────────────────────── */
+    .chrono-row {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      min-width: max-content;
+      padding: 46px 40px 36px;
+    }
+    .chrono-card {
+      width: 146px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 16px 10px;
+      border-radius: 12px;
+      background: #151922;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .chrono-card:hover { transform: translateY(-6px); border-color: var(--border-strong); }
+    .chrono-card.today { border-color: var(--orange); box-shadow: 0 0 26px rgba(255, 71, 26, 0.22); }
+    .chrono-card.holiday { border-color: var(--violet); box-shadow: 0 0 26px rgba(167, 139, 250, 0.2); }
+    .chrono-card.weekend { border-color: rgba(245, 158, 11, 0.55); background: #191610; }
+    .chrono-card.selected { outline: 2px solid #FFFFFF; outline-offset: 2px; }
+    .chrono-link {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      gap: 1px;
+      flex-shrink: 0;
+    }
+    .chrono-chev {
+      color: var(--mint);
+      animation: chevronPulse 1.4s ease-in-out infinite;
+    }
+    .chrono-chev:nth-child(2) { animation-delay: 0.22s; }
+    .chrono-chev:nth-child(3) { animation-delay: 0.44s; }
+    .freq-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 28px;
+      padding-top: 4px;
+    }
+    .freq-bars span {
+      width: 7px;
+      border-radius: 2px 2px 0 0;
+      transition: height 0.3s ease;
+    }
+
+    /* ─── Design 3: Constellation Orbits ──────────────────────────────────── */
+    .orbit-ring {
+      position: absolute;
+      inset: -14px;
+      border-radius: 999px;
+      border: 1px dashed rgba(148, 163, 184, 0.25);
+      pointer-events: none;
+      animation: orbitSpin var(--odur, 11s) linear infinite;
+    }
+    .orbit-sat {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      top: -4px;
+      left: 50%;
+      transform: translateX(-50%);
+      box-shadow: 0 0 8px currentColor;
+    }
+    .diamond-halo {
+      position: absolute;
+      inset: -10px;
+      border: 1.5px solid rgba(167, 139, 250, 0.65);
+      transform: rotate(45deg);
+      border-radius: 6px;
+      pointer-events: none;
+    }
+
+    /* ─── Design 5: Vertical Winding River ────────────────────────────────── */
+    .river-wrap {
+      max-width: 980px;
+      margin: 0 auto 48px;
+      padding: 18px 20px;
+      position: relative;
+    }
+    .river-row {
+      display: grid;
+      grid-template-columns: 1fr 120px 1fr;
+      align-items: center;
+      gap: 16px;
+      min-height: 112px;
+      position: relative;
+      z-index: 2;
+    }
+    @media (max-width: 720px) {
+      .river-row { grid-template-columns: 82px 1fr; }
+      .river-spacer { display: none; }
+    }
+    .river-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: border-color 0.14s ease, transform 0.16s ease;
+      animation: floatCard 5s ease-in-out infinite;
+    }
+    .river-card:hover { border-color: var(--mint); transform: translateY(-2px); }
+    .river-card.selected { border-color: #FFFFFF; }
+    .river-bubble-slot {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+    }
+    .river-orb {
+      width: 68px;
+      height: 68px;
+      border-radius: 999px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .river-orb:hover { transform: scale(1.09); }
+    .river-orb.selected { outline: 2px solid #FFFFFF; outline-offset: 4px; }
+
+    /* ─── Slide-Over Day Inspector Drawer ─────────────────────────────────── */
+    #drawerBackdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(0, 0, 0, 0.58);
+      backdrop-filter: blur(3px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    #drawerBackdrop.open { opacity: 1; pointer-events: auto; }
+    #dayDrawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      max-width: 440px;
+      z-index: 90;
+      background: #13161D;
+      border-left: 1px solid var(--border-strong);
+      box-shadow: -20px 0 60px rgba(0, 0, 0, 0.72);
+      transform: translateX(100%);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+    }
+    #dayDrawer.open { transform: translateX(0); }
+    .drawer-head {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 18px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .well {
+      background: var(--well);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px;
+    }
+    .input, .select-el {
+      width: 100%;
+      background: #0F1218;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 8px 10px;
+      font-size: 12px;
+      font-family: var(--font-sans);
+      outline: none;
+    }
+    .input:focus, .select-el:focus { border-color: var(--mint); }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: 6px;
+      background: #171B23;
+      border: 1px solid #242936;
+      font-size: 12px;
+    }
+
+    /* DEF Modal */
+    #formulaModal {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 500px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.8);
+    }
+
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(14px);
+      z-index: 120;
+      padding: 9px 16px;
+      border-radius: 8px;
+      background: #14171D;
+      border: 1px solid var(--mint);
+      color: var(--mint);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+  <!-- Sticky Topbar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-row">
+        <div class="brand">
+          <span>AABIT</span>
+          <span class="brand-badge">TIME LINE · 5 DESIGNS</span>
+        </div>
+        <div class="design-tabs" id="designTabs">
+          <button class="dtab active" data-design="1" onclick="setDesign(1)">1. Floating Orbs</button>
+          <button class="dtab" data-design="2" onclick="setDesign(2)">2. Chrono Rail</button>
+          <button class="dtab" data-design="3" onclick="setDesign(3)">3. Constellation</button>
+          <button class="dtab" data-design="4" onclick="setDesign(4)">4. DEF Waveform</button>
+          <button class="dtab" data-design="5" onclick="setDesign(5)">5. Winding River</button>
+        </div>
+        <button class="btn btn-mint" type="button" onclick="openFormulaModal()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          DEF Formula
+        </button>
+      </div>
+      <div class="legend-bar">
+        <div class="legend-items">
+          <span class="leg"><span class="leg-dot" style="background:var(--mint);"></span>Past (High DEF)</span>
+          <span class="leg"><span class="leg-dot" style="background:var(--orange);"></span>Today / Low DEF</span>
+          <span class="leg"><span class="leg-dot" style="border:1.5px dashed #64748B;"></span>Future Weekday</span>
+          <span class="leg"><span class="leg-dot" style="background:var(--amber);"></span>Sat / Sun</span>
+          <span class="leg"><span class="leg-dot" style="background:var(--violet);"></span>Upcoming Holiday</span>
+        </div>
+        <span>Click any date bubble to inspect, schedule tasks, log journal, or mark holiday</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="stage-meta">
+    <div>
+      <h1 class="stage-title" id="stageTitle">Design 1 — Floating Orbs &amp; Elastic String</h1>
+      <p class="stage-sub" id="stageSub">Closest to your hand-drawn sketch: gently bobbing bubbles sized by DEF score with animated directional string arrows.</p>
+    </div>
+    <span class="mono muted" style="font-size:11px;" id="scrollHint">Drag horizontally or scroll to explore Dec 20 – Dec 30</span>
+  </div>
+
+  <!-- Main Timeline Stage -->
+  <main id="timelineStage"></main>
+
+  <!-- Slide-Over Day Inspector Drawer -->
+  <div id="drawerBackdrop" onclick="closeDrawer()"></div>
+  <aside id="dayDrawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <div class="mono" style="font-size:10px;color:var(--muted);letter-spacing:0.06em;" id="drDateMeta">DEC 24 · THU</div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:2px;">
+          <h2 style="margin:0;font-size:18px;font-weight:800;" id="drTitle">Today</h2>
+          <span id="drTypeBadge" class="pill">TODAY</span>
+        </div>
+      </div>
+      <button class="btn" type="button" onclick="closeDrawer()" aria-label="Close drawer">Close</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <!-- DEF Formula Modal -->
+  <div id="formulaModal" class="hidden" onclick="closeFormulaModal()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:14px;">
+        <span class="mono" style="font-size:12px;font-weight:800;color:var(--mint);">DEF — DAILY EFFORT FREQUENCY (PROPOSED)</span>
+        <button class="btn" type="button" onclick="closeFormulaModal()">Close</button>
+      </div>
+      <p style="font-size:13px;color:#C8CFDC;margin-top:0;">Every date bubble's score (0–100), glow, and size reacts live to your effort across Aabit:</p>
+      <div class="well" style="display:flex;flex-direction:column;gap:9px;margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;font-size:12px;"><span><strong>Habits Completed</strong> (Tracker check-ins)</span><span class="mono" style="color:var(--mint);font-weight:800;">40 pts</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;"><span><strong>Tasks Completed</strong> (Tasks queue)</span><span class="mono" style="color:var(--orange);font-weight:800;">30 pts</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;"><span><strong>Roadmap Study Time</strong> (30m = full)</span><span class="mono" style="color:var(--violet);font-weight:800;">15 pts</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;"><span><strong>Journal Written</strong> (1+ entry)</span><span class="mono" style="color:var(--sky);font-weight:800;">15 pts</span></div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);">
+        Try adding a task, logging a journal entry, or toggling a habit inside any Day Inspector drawer to watch that bubble's DEF score and animation update immediately.
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    // ─── Shared Live Dataset (Dec 20 – Dec 30, 2026) ─────────────────────────
+    const TODAY = '2026-12-24';
+
+    const days = [
+      {
+        iso: '2026-12-20', day: 20, mon: 'DEC', dow: 'SUN', isWeekend: true, isHoliday: false,
+        habits: [{ t: 'Morning Walk', d: true }, { t: 'Naam Japa', d: true }, { t: 'No Phone 10:30', d: false }, { t: 'Reading 20m', d: true }],
+        tasks: [{ t: 'Weekly review notes', p: 'MED', d: true }],
+        journals: ['Reflected on consistency goals for next week.'],
+        roadmapMin: 20, events: ['Sunday Reset']
+      },
+      {
+        iso: '2026-12-21', day: 21, mon: 'DEC', dow: 'MON', isWeekend: false, isHoliday: false,
+        habits: [{ t: 'Morning Walk', d: true }, { t: 'Naam Japa', d: true }, { t: 'No Phone 10:30', d: true }, { t: 'Reading 20m', d: true }],
+        tasks: [{ t: 'Fix backup SHA overwrite', p: 'HIGH', d: true }, { t: 'Push PR cleanup', p: 'MED', d: true }],
+        journals: ['Shipped clean backup logic and tested edge cases.'],
+        roadmapMin: 45, events: []
+      },
+      {
+        iso: '2026-12-22', day: 22, mon: 'DEC', dow: 'TUE', isWeekend: false, isHoliday: false,
+        habits: [{ t: 'Morning Walk', d: false }, { t: 'Naam Japa', d: true }, { t: 'No Phone 10:30', d: false }, { t: 'Reading 20m', d: false }],
+        tasks: [{ t: 'Debug Firebase redirect', p: 'HIGH', d: true }, { t: 'Refactor DTO mapper', p: 'LOW', d: false }],
+        journals: [],
+        roadmapMin: 10, events: []
+      },
+      {
+        iso: '2026-12-23', day: 23, mon: 'DEC', dow: 'WED', isWeekend: false, isHoliday: false,
+        habits: [{ t: 'Morning Walk', d: true }, { t: 'Naam Japa', d: true }, { t: 'No Phone 10:30', d: true }, { t: 'Reading 20m', d: true }],
+        tasks: [{ t: 'Restore floating dock', p: 'MED', d: true }, { t: 'Fix roadmap reload bug', p: 'HIGH', d: true }, { t: 'Tracker optimistic UI', p: 'HIGH', d: true }],
+        journals: ['Huge win — both Roadmap and Tracker feel instant now.', 'Drafted notes for Time Line concept.'],
+        roadmapMin: 55, events: ['Sprint Check-in']
+      },
+      {
+        iso: '2026-12-24', day: 24, mon: 'DEC', dow: 'THU', isWeekend: false, isHoliday: false,
+        habits: [{ t: 'Morning Walk', d: true }, { t: 'Naam Japa', d: false }, { t: 'No Phone 10:30', d: false }, { t: 'Reading 20m', d: true }],
+        tasks: [{ t: 'Review redesign demo', p: 'HIGH', d: true }, { t: 'Pick Timeline design', p: 'HIGH', d: false }, { t: 'Finalize DEF formula', p: 'MED', d: false }],
+        journals: ['Sketched floating bubble Time Line concept.'],
+        roadmapMin: 25, events: ['Redesign Review']
+      },
+      {
+        iso: '2026-12-25', day: 25, mon: 'DEC', dow: 'FRI', isWeekend: false, isHoliday: true,
+        habits: [{ t: 'Morning Walk', d: false }, { t: 'Naam Japa', d: false }, { t: 'No Phone 10:30', d: false }, { t: 'Reading 20m', d: false }],
+        tasks: [{ t: 'Light sketching session', p: 'LOW', d: false }],
+        journals: [],
+        roadmapMin: 0, events: ['Christmas Day (Holiday)']
+      },
+      {
+        iso: '2026-12-26', day: 26, mon: 'DEC', dow: 'SAT', isWeekend: true, isHoliday: false,
+        habits: [{ t: 'Morning Walk', d: false }, { t: 'Naam Japa', d: false }, { t: 'No Phone 10:30', d: false }, { t: 'Reading 20m', d: false }],
+        tasks: [{ t: 'Plan next week habits', p: 'MED', d: false }],
+        journals: [],
+        roadmapMin: 0, events: ['Weekend Rest']
+      },
+      {
+        iso: '2026-12-27', day: 27, mon: 'DEC', dow: 'SUN', isWeekend: true, isHoliday: false,
+        habits: [{ t: 'Morning Walk', d: false }, { t: 'Naam Japa', d: false }, { t: 'No Phone 10:30', d: false }, { t: 'Reading 20m', d: false }],
+        tasks: [],
+        journals: [],
+        roadmapMin: 0, events: ['Sunday Reset']
+      },
+      {
+        iso: '2026-12-28', day: 28, mon: 'DEC', dow: 'MON', isWeekend: false, isHoliday: false,
+        habits: [{ t: 'Morning Walk', d: false }, { t: 'Naam Japa', d: false }, { t: 'No Phone 10:30', d: false }, { t: 'Reading 20m', d: false }],
+        tasks: [{ t: 'Start Timeline backend API', p: 'HIGH', d: false }, { t: 'DB migration V13', p: 'HIGH', d: false }],
+        journals: [],
+        roadmapMin: 0, events: ['Sprint Kickoff']
+      },
+      {
+        iso: '2026-12-29', day: 29, mon: 'DEC', dow: 'TUE', isWeekend: false, isHoliday: false,
+        habits: [{ t: 'Morning Walk', d: false }, { t: 'Naam Japa', d: false }, { t: 'No Phone 10:30', d: false }, { t: 'Reading 20m', d: false }],
+        tasks: [{ t: 'Implement Timeline UI', p: 'HIGH', d: false }],
+        journals: [],
+        roadmapMin: 0, events: []
+      },
+      {
+        iso: '2026-12-30', day: 30, mon: 'DEC', dow: 'WED', isWeekend: false, isHoliday: false,
+        habits: [{ t: 'Morning Walk', d: false }, { t: 'Naam Japa', d: false }, { t: 'No Phone 10:30', d: false }, { t: 'Reading 20m', d: false }],
+        tasks: [{ t: 'Year-end backup & audit', p: 'MED', d: false }],
+        journals: [],
+        roadmapMin: 0, events: ['Year-End Check']
+      },
+    ];
+
+    let activeDesign = 1;
+    let selectedIso = TODAY;
+    let toastTimer = null;
+
+    const designMeta = {
+      1: {
+        title: 'Design 1 — Floating Orbs & Elastic String',
+        sub: 'Sketch-faithful organic floating bubbles sized by DEF score, linked by curved animated arrows showing time flow.',
+        hint: 'Drag horizontally or scroll to explore Dec 20 – Dec 30'
+      },
+      2: {
+        title: 'Design 2 — Chrono Telemetry Rail',
+        sub: 'Native Aabit Titanium hardware look: chronograph arc-gauge bubbles, directional chevron pulses, and effort-frequency bars.',
+        hint: 'Drag horizontally or scroll to explore Dec 20 – Dec 30'
+      },
+      3: {
+        title: 'Design 3 — Gravity Constellation',
+        sub: 'Higher DEF floats higher; orbiting satellites show Habits (mint), Tasks (orange), Journal (sky), and Events (violet).',
+        hint: 'Drag horizontally or scroll to explore Dec 20 – Dec 30'
+      },
+      4: {
+        title: 'Design 4 — Kinetic DEF Waveform',
+        sub: 'A living frequency curve threads through every day bubble — amplitude and shimmer reflect your Daily Effort Frequency.',
+        hint: 'Drag horizontally or scroll to explore Dec 20 – Dec 30'
+      },
+      5: {
+        title: 'Design 5 — Winding Vertical River',
+        sub: 'S-curve vertical timeline with alternating summary cards beside each floating bubble — ideal for desktop & mobile.',
+        hint: 'Scroll vertically to flow from Dec 20 → Dec 30'
+      }
+    };
+
+    // ─── DEF Calculation ─────────────────────────────────────────────────────
+    function calcDef(day) {
+      const hTotal = day.habits.length || 1;
+      const hDone = day.habits.filter(h => h.d).length;
+      const hPts = Math.round((hDone / hTotal) * 40);
+
+      const tTotal = day.tasks.length;
+      const tDone = day.tasks.filter(t => t.d).length;
+      const tPts = tTotal > 0 ? Math.round((tDone / tTotal) * 30) : (day.iso <= TODAY ? 0 : 0);
+
+      const rPts = Math.min(15, Math.round((day.roadmapMin / 30) * 15));
+      const jPts = day.journals.length > 0 ? 15 : 0;
+
+      const total = Math.min(100, hPts + tPts + rPts + jPts);
+      return { total, hPts, tPts, rPts, jPts, hDone, hTotal, tDone, tTotal };
+    }
+
+    function dayKind(day) {
+      if (day.isHoliday) return 'holiday';
+      if (day.iso === TODAY) return 'today';
+      if (day.iso > TODAY) return day.isWeekend ? 'weekend' : 'weekday';
+      return calcDef(day).total >= 60 ? 'past' : 'past-low';
+    }
+
+    function kindLabel(day) {
+      if (day.isHoliday) return { text: 'HOLIDAY', color: 'var(--violet)', bg: 'rgba(167,139,250,0.14)', border: 'rgba(167,139,250,0.55)' };
+      if (day.iso === TODAY) return { text: 'TODAY', color: 'var(--orange)', bg: 'rgba(255,71,26,0.16)', border: 'rgba(255,71,26,0.6)' };
+      if (day.iso > TODAY && day.isWeekend) return { text: 'SAT/SUN', color: 'var(--amber)', bg: 'rgba(245,158,11,0.14)', border: 'rgba(245,158,11,0.55)' };
+      if (day.iso > TODAY) return { text: 'WEEKDAY', color: '#94A3B8', bg: 'rgba(148,163,184,0.12)', border: 'rgba(148,163,184,0.4)' };
+      return calcDef(day).total >= 60
+        ? { text: 'PAST · HIGH', color: 'var(--mint)', bg: 'rgba(74,222,128,0.12)', border: 'rgba(74,222,128,0.5)' }
+        : { text: 'PAST · LOW', color: 'var(--orange)', bg: 'rgba(255,71,26,0.12)', border: 'rgba(255,71,26,0.45)' };
+    }
+
+    function kindColor(day) {
+      const k = dayKind(day);
+      if (k === 'holiday') return 'var(--violet)';
+      if (k === 'today' || k === 'past-low') return 'var(--orange)';
+      if (k === 'weekend') return 'var(--amber)';
+      if (k === 'weekday') return '#64748B';
+      return 'var(--mint)';
+    }
+
+    function esc(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    // ─── Design Switcher ─────────────────────────────────────────────────────
+    function setDesign(n) {
+      activeDesign = n;
+      document.querySelectorAll('.dtab').forEach(b => b.classList.toggle('active', Number(b.dataset.design) === n));
+      document.getElementById('stageTitle').textContent = designMeta[n].title;
+      document.getElementById('stageSub').textContent = designMeta[n].sub;
+      document.getElementById('scrollHint').textContent = designMeta[n].hint;
+      renderStage();
+    }
+
+    function renderStage() {
+      const stage = document.getElementById('timelineStage');
+      if (activeDesign === 1) stage.innerHTML = renderFloatingOrbs();
+      else if (activeDesign === 2) stage.innerHTML = renderChronoRail();
+      else if (activeDesign === 3) stage.innerHTML = renderConstellation();
+      else if (activeDesign === 4) stage.innerHTML = renderWaveform();
+      else stage.innerHTML = renderVerticalRiver();
+      bindHorizontalDrag();
+    }
+
+    // ─── DESIGN 1: Floating Orbs & Elastic String ────────────────────────────
+    function renderFloatingOrbs() {
+      const W = 1780, H = 430;
+      const startX = 95, stepX = 158;
+      const pts = days.map((d, i) => {
+        const def = calcDef(d).total;
+        const size = d.iso === TODAY ? 104 : Math.max(70, Math.min(100, 68 + Math.round(def * 0.3)));
+        const y = 215 + Math.sin(i * 0.95) * 46;
+        return { d, x: startX + i * stepX, y, size, def };
+      });
+
+      let paths = '';
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const x1 = a.x + a.size / 2 + 4, x2 = b.x - b.size / 2 - 10;
+        const cx = (x1 + x2) / 2;
+        const cy = (a.y + b.y) / 2 + (i % 2 === 0 ? -18 : 18);
+        const col = a.d.iso >= TODAY ? '#475569' : '#4ADE80';
+        const dStr = `M ${x1} ${a.y} Q ${cx} ${cy} ${x2} ${b.y}`;
+        paths += `<path d="${dStr}" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="2" />`;
+        paths += `<path d="${dStr}" fill="none" stroke="${col}" stroke-width="2" class="flow-line" marker-end="url(#arr1)" opacity="0.85" />`;
+      }
+
+      const nodes = pts.map((p, i) => {
+        const k = dayKind(p.d);
+        const col = kindColor(p.d);
+        const lbl = kindLabel(p.d);
+        const badgeCount = p.d.tasks.length + p.d.journals.length + p.d.events.length;
+        return `
+          <button type="button"
+            onclick="openDrawer('${p.d.iso}')"
+            class="orb-node node-${k} ${p.d.iso === selectedIso ? 'selected' : ''}"
+            style="left:${p.x}px;top:${p.y}px;width:${p.size}px;height:${p.size}px;--fdur:${3.8 + (i % 4) * 0.5}s;--fdel:${-i * 0.4}s;">
+            <span class="orb-day">${p.d.day}</span>
+            <span class="orb-dow">${p.d.dow}</span>
+            <span class="orb-def" style="color:${col};">${p.d.iso <= TODAY ? 'DEF ' + p.def : lbl.text}</span>
+            ${(p.d.isHoliday || p.d.iso === TODAY || (p.d.iso > TODAY && p.d.isWeekend)) ? `
+              <span class="node-tag" style="top:-24px;color:${col};border-color:${lbl.border};">${p.d.isHoliday ? esc(p.d.events[0] || 'HOLIDAY') : lbl.text}</span>` : ''}
+            ${badgeCount > 0 ? `
+              <span class="node-tag" style="bottom:-24px;color:#CBD5E1;">${p.d.tasks.length}T · ${p.d.journals.length}J${p.d.events.length ? ' · ' + p.d.events.length + 'E' : ''}</span>` : ''}
+          </button>`;
+      }).join('');
+
+      return `
+        <div class="h-scroll">
+          <div class="canvas-box grid-dots" style="width:${W}px;height:${H}px;">
+            <svg width="${W}" height="${H}" style="position:absolute;inset:0;pointer-events:none;">
+              <defs>
+                <marker id="arr1" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#4ADE80" />
+                </marker>
+              </defs>
+              ${paths}
+            </svg>
+            ${nodes}
+          </div>
+        </div>`;
+    }
+
+    // ─── DESIGN 2: Chrono Telemetry Rail ─────────────────────────────────────
+    function renderChronoRail() {
+      const items = days.map((d, i) => {
+        const def = calcDef(d);
+        const k = dayKind(d);
+        const col = kindColor(d);
+        const lbl = kindLabel(d);
+        const circ = 2 * Math.PI * 30;
+        const offset = circ * (1 - def.total / 100);
+        const cls = d.isHoliday ? 'holiday' : d.iso === TODAY ? 'today' : (d.iso > TODAY && d.isWeekend) ? 'weekend' : '';
+        const hBar = Math.max(4, Math.round((def.hPts / 40) * 26));
+        const tBar = Math.max(4, Math.round((def.tPts / 30) * 26));
+        const rBar = Math.max(4, Math.round((def.rPts / 15) * 26));
+        const jBar = Math.max(4, Math.round((def.jPts / 15) * 26));
+        const arrow = i < days.length - 1 ? `
+          <div class="chrono-link">
+            <svg class="chrono-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+            <svg class="chrono-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+            <svg class="chrono-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>` : '';
+        return `
+          <div class="chrono-card ${cls} ${d.iso === selectedIso ? 'selected' : ''}" onclick="openDrawer('${d.iso}')">
+            <span class="pill" style="color:${col};background:${lbl.bg};border:1px solid ${lbl.border};">${lbl.text}</span>
+            <svg width="74" height="74" viewBox="0 0 74 74">
+              <circle cx="37" cy="37" r="30" fill="#101319" stroke="#252B37" stroke-width="5" />
+              <circle cx="37" cy="37" r="30" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round"
+                transform="rotate(-90 37 37)" stroke-dasharray="${circ}" stroke-dashoffset="${d.iso > TODAY && def.total === 0 ? circ : offset}" />
+              <text x="37" y="36" text-anchor="middle" fill="#ECEFF4" font-family="ui-monospace, monospace" font-size="18" font-weight="800">${d.day}</text>
+              <text x="37" y="49" text-anchor="middle" fill="#8B92A0" font-family="ui-monospace, monospace" font-size="8.5" font-weight="700">${d.dow}</text>
+            </svg>
+            <div class="mono" style="font-size:11px;font-weight:800;color:${col};">${d.iso <= TODAY ? 'DEF ' + def.total : 'PLANNED'}</div>
+            <div class="freq-bars" title="Habits / Tasks / Roadmap / Journal">
+              <span style="height:${hBar}px;background:var(--mint);"></span>
+              <span style="height:${tBar}px;background:var(--orange);"></span>
+              <span style="height:${rBar}px;background:var(--violet);"></span>
+              <span style="height:${jBar}px;background:var(--sky);"></span>
+            </div>
+            <div class="mono muted" style="font-size:9px;text-align:center;">${d.tasks.length} tasks · ${d.journals.length} jrnl</div>
+            ${d.events.length ? `<div class="mono" style="font-size:9px;color:${d.isHoliday ? 'var(--violet)' : '#CBD5E1'};text-align:center;max-width:124px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(d.events[0])}</div>` : '<div style="height:13px;"></div>'}
+          </div>
+          ${arrow}`;
+      }).join('');
+
+      return `
+        <div class="h-scroll">
+          <div class="canvas-box" style="width:max-content;min-width:100%;">
+            <div class="chrono-row">${items}</div>
+          </div>
+        </div>`;
+    }
+
+    // ─── DESIGN 3: Gravity Constellation (Orbital Satellites) ────────────────
+    function renderConstellation() {
+      const W = 1820, H = 480;
+      const startX = 95, stepX = 160;
+      const pts = days.map((d, i) => {
+        const def = calcDef(d).total;
+        const size = d.iso === TODAY ? 88 : (d.isHoliday ? 82 : Math.max(64, 62 + Math.round(def * 0.2)));
+        const y = d.iso > TODAY ? 280 + (d.isWeekend ? -35 : 22) : (325 - def * 1.9);
+        return { d, x: startX + i * stepX, y, size, def };
+      });
+
+      let lines = '';
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const pathId = `cpath_${i}`;
+        const dStr = `M ${a.x} ${a.y} Q ${(a.x + b.x) / 2} ${(a.y + b.y) / 2 - 22} ${b.x} ${b.y}`;
+        lines += `<path id="${pathId}" d="${dStr}" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="1.6" />`;
+        lines += `<path d="${dStr}" fill="none" stroke="${kindColor(a.d)}" stroke-width="1.6" class="flow-line" marker-end="url(#arr3)" opacity="0.7" />`;
+        lines += `<circle r="3.5" fill="${kindColor(a.d)}"><animateMotion dur="2.8s" repeatCount="indefinite" begin="${i * 0.25}s"><mpath href="#${pathId}" /></animateMotion></circle>`;
+      }
+
+      const nodes = pts.map((p, i) => {
+        const k = dayKind(p.d);
+        const col = kindColor(p.d);
+        const sats = [];
+        if (p.d.habits.some(h => h.d)) sats.push('var(--mint)');
+        if (p.d.tasks.length) sats.push('var(--orange)');
+        if (p.d.journals.length) sats.push('var(--sky)');
+        if (p.d.events.length) sats.push('var(--violet)');
+        const orbits = sats.map((sc, si) => `
+          <div class="orbit-ring" style="inset:${-11 - si * 8}px;--odur:${7 + si * 3}s;border-color:${sc}33;">
+            <span class="orbit-sat" style="background:${sc};color:${sc};"></span>
+          </div>`).join('');
+
+        return `
+          <button type="button"
+            onclick="openDrawer('${p.d.iso}')"
+            class="orb-node node-${k} ${p.d.iso === selectedIso ? 'selected' : ''}"
+            style="left:${p.x}px;top:${p.y}px;width:${p.size}px;height:${p.size}px;--fdur:${4.2 + (i % 3) * 0.6}s;--fdel:${-i * 0.5}s;">
+            ${p.d.isHoliday ? '<div class="diamond-halo"></div>' : ''}
+            ${orbits}
+            <span class="orb-day" style="font-size:19px;">${p.d.day}</span>
+            <span class="orb-dow">${p.d.dow}</span>
+            <span class="orb-def" style="color:${col};">${p.def}</span>
+            <span class="node-tag" style="bottom:-28px;color:${col};">${p.d.isHoliday ? 'HOLIDAY' : (p.d.iso > TODAY && p.d.isWeekend ? 'WKND' : p.d.mon + ' ' + p.d.day)}</span>
+          </button>`;
+      }).join('');
+
+      return `
+        <div class="h-scroll">
+          <div class="canvas-box grid-dots" style="width:${W}px;height:${H}px;">
+            <svg width="${W}" height="${H}" style="position:absolute;inset:0;pointer-events:none;">
+              <defs>
+                <marker id="arr3" viewBox="0 0 10 10" refX="14" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#94A3B8" />
+                </marker>
+              </defs>
+              ${lines}
+            </svg>
+            ${nodes}
+            <div class="mono muted" style="position:absolute;left:18px;bottom:14px;font-size:10px;display:flex;gap:14px;">
+              <span style="color:var(--mint);">● Habit Orbit</span>
+              <span style="color:var(--orange);">● Task Orbit</span>
+              <span style="color:var(--sky);">● Journal Orbit</span>
+              <span style="color:var(--violet);">● Event / Holiday</span>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // ─── DESIGN 4: Kinetic DEF Waveform ──────────────────────────────────────
+    function renderWaveform() {
+      const W = 1800, H = 430;
+      const startX = 95, stepX = 160;
+      const baseY = 250;
+      const pts = days.map((d, i) => {
+        const def = calcDef(d).total;
+        const y = d.iso > TODAY ? baseY + (d.isWeekend ? 18 : 0) : baseY - Math.round(def * 1.45);
+        return { d, x: startX + i * stepX, y, def };
+      });
+
+      let smooth = `M ${pts[0].x} ${pts[0].y}`;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const mx = (a.x + b.x) / 2;
+        smooth += ` C ${mx} ${a.y}, ${mx} ${b.y}, ${b.x} ${b.y}`;
+      }
+      const area = `${smooth} L ${pts[pts.length - 1].x} ${H - 70} L ${pts[0].x} ${H - 70} Z`;
+
+      const nodes = pts.map((p, i) => {
+        const k = dayKind(p.d);
+        const col = kindColor(p.d);
+        const lbl = kindLabel(p.d);
+        return `
+          <button type="button"
+            onclick="openDrawer('${p.d.iso}')"
+            class="orb-node node-${k} ${p.d.iso === selectedIso ? 'selected' : ''}"
+            style="left:${p.x}px;top:${p.y}px;width:72px;height:72px;--fdur:${3.6 + (i % 3) * 0.5}s;--fdel:${-i * 0.35}s;">
+            <span class="orb-day" style="font-size:18px;">${p.d.day}</span>
+            <span class="orb-dow">${p.d.dow}</span>
+            <span class="node-tag" style="top:-24px;color:${col};border-color:${lbl.border};">${p.d.iso <= TODAY ? p.def + ' Hz' : lbl.text}</span>
+          </button>
+          <div style="position:absolute;left:${p.x - 60}px;top:${H - 60}px;width:120px;text-align:center;" class="mono">
+            <div style="font-size:10px;color:${col};font-weight:800;">${p.d.isHoliday ? esc(p.d.events[0] || 'HOLIDAY') : p.d.mon + ' ' + p.d.day}</div>
+            <div class="muted" style="font-size:9px;">${p.d.tasks.length}T · ${p.d.journals.length}J</div>
+          </div>`;
+      }).join('');
+
+      return `
+        <div class="h-scroll">
+          <div class="canvas-box" style="width:${W}px;height:${H}px;">
+            <svg width="${W}" height="${H}" style="position:absolute;inset:0;pointer-events:none;">
+              <defs>
+                <linearGradient id="waveGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#4ADE80" />
+                  <stop offset="45%" stop-color="#FF471A" />
+                  <stop offset="65%" stop-color="#A78BFA" />
+                  <stop offset="100%" stop-color="#64748B" />
+                </linearGradient>
+                <linearGradient id="waveFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="rgba(74,222,128,0.18)" />
+                  <stop offset="100%" stop-color="rgba(13,15,20,0)" />
+                </linearGradient>
+                <marker id="arr4" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#4ADE80" />
+                </marker>
+              </defs>
+              <line x1="40" y1="${baseY}" x2="${W - 40}" y2="${baseY}" stroke="rgba(148,163,184,0.14)" stroke-dasharray="4 6" />
+              <path d="${area}" fill="url(#waveFill)" />
+              <path d="${smooth}" fill="none" stroke="url(#waveGrad)" stroke-width="3" opacity="0.55" />
+              <path d="${smooth}" fill="none" stroke="#ECEFF4" stroke-width="2" class="flow-line" opacity="0.7" marker-end="url(#arr4)" />
+            </svg>
+            ${nodes}
+          </div>
+        </div>`;
+    }
+
+    // ─── DESIGN 5: Winding Vertical River ────────────────────────────────────
+    function renderVerticalRiver() {
+      const rows = days.map((d, i) => {
+        const def = calcDef(d);
+        const k = dayKind(d);
+        const col = kindColor(d);
+        const lbl = kindLabel(d);
+        const leftSide = i % 2 === 0;
+        const card = `
+          <div class="river-card ${d.iso === selectedIso ? 'selected' : ''}" style="animation-delay:${-i * 0.4}s;" onclick="openDrawer('${d.iso}')">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+              <span class="mono" style="font-size:11px;font-weight:800;">${d.mon} ${d.day} · ${d.dow}</span>
+              <span class="pill" style="color:${col};background:${lbl.bg};border:1px solid ${lbl.border};">${lbl.text}</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:#C8CFDC;margin-bottom:6px;">
+              <span>${def.hDone}/${def.hTotal} habits</span>
+              <span>·</span>
+              <span>${d.tasks.length} tasks</span>
+              <span>·</span>
+              <span>${d.journals.length} journal</span>
+            </div>
+            ${d.events.length ? `<div class="mono" style="font-size:10px;color:${d.isHoliday ? 'var(--violet)' : 'var(--amber)'};margin-bottom:6px;">${esc(d.events.join(' · '))}</div>` : ''}
+            <div style="height:5px;border-radius:999px;background:#0F1218;overflow:hidden;">
+              <div style="height:100%;width:${def.total}%;background:${col};transition:width 0.3s ease;"></div>
+            </div>
+          </div>`;
+        const orb = `
+          <div class="river-bubble-slot">
+            <button type="button" class="river-orb node-${k} ${d.iso === selectedIso ? 'selected' : ''}" onclick="openDrawer('${d.iso}')">
+              <span class="orb-day" style="font-size:19px;">${d.day}</span>
+              <span class="orb-def" style="color:${col};">${def.total}</span>
+            </button>
+          </div>`;
+        return `
+          <div class="river-row">
+            ${leftSide ? card + orb + '<div class="river-spacer"></div>' : '<div class="river-spacer"></div>' + orb + card}
+          </div>`;
+      }).join('');
+
+      return `
+        <div class="river-wrap">
+          <svg style="position:absolute;left:50%;top:40px;bottom:40px;transform:translateX(-50%);width:120px;height:calc(100% - 80px);pointer-events:none;z-index:1;" preserveAspectRatio="none" viewBox="0 0 120 1000">
+            <defs>
+              <marker id="arr5" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#4ADE80" />
+              </marker>
+            </defs>
+            <path d="M 60 0 C 95 100, 25 200, 60 300 C 95 400, 25 500, 60 600 C 95 700, 25 800, 60 900 L 60 990"
+              fill="none" stroke="rgba(74,222,128,0.28)" stroke-width="3" />
+            <path d="M 60 0 C 95 100, 25 200, 60 300 C 95 400, 25 500, 60 600 C 95 700, 25 800, 60 900 L 60 990"
+              fill="none" stroke="#4ADE80" stroke-width="2" class="flow-line" marker-end="url(#arr5)" />
+          </svg>
+          ${rows}
+        </div>`;
+    }
+
+    // ─── Day Inspector Drawer ────────────────────────────────────────────────
+    function openDrawer(iso) {
+      selectedIso = iso;
+      renderStage();
+      renderDrawer();
+      document.getElementById('drawerBackdrop').classList.add('open');
+      document.getElementById('dayDrawer').classList.add('open');
+    }
+    function closeDrawer() {
+      document.getElementById('drawerBackdrop').classList.remove('open');
+      document.getElementById('dayDrawer').classList.remove('open');
+    }
+    function renderDrawer() {
+      const d = days.find(x => x.iso === selectedIso);
+      if (!d) return;
+      const def = calcDef(d);
+      const lbl = kindLabel(d);
+      const col = kindColor(d);
+
+      document.getElementById('drDateMeta').textContent = `${d.mon} ${d.day}, 2026 · ${d.dow}`;
+      document.getElementById('drTitle').textContent = d.iso === TODAY ? 'Today' : `${d.mon} ${d.day}`;
+      const badge = document.getElementById('drTypeBadge');
+      badge.textContent = lbl.text;
+      badge.style.color = col;
+      badge.style.background = lbl.bg;
+      badge.style.border = `1px solid ${lbl.border}`;
+
+      const circ = 2 * Math.PI * 30;
+      const offset = circ * (1 - def.total / 100);
+
+      document.getElementById('drawerBody').innerHTML = `
+        <div class="well" style="display:flex;align-items:center;gap:14px;">
+          <svg width="74" height="74" viewBox="0 0 74 74" style="flex-shrink:0;">
+            <circle cx="37" cy="37" r="30" fill="none" stroke="#222834" stroke-width="6" />
+            <circle cx="37" cy="37" r="30" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round"
+              transform="rotate(-90 37 37)" stroke-dasharray="${circ}" stroke-dashoffset="${offset}" />
+            <text x="37" y="41" text-anchor="middle" fill="#ECEFF4" font-family="ui-monospace, monospace" font-size="18" font-weight="800">${def.total}</text>
+          </svg>
+          <div style="flex:1;min-width:0;">
+            <div class="mono" style="font-size:10px;color:var(--muted);font-weight:700;">DEF · DAILY EFFORT FREQUENCY</div>
+            <div style="display:flex;height:7px;border-radius:999px;overflow:hidden;background:#1C202B;margin:7px 0 6px;">
+              <div style="width:${def.hPts}%;background:var(--mint);" title="Habits"></div>
+              <div style="width:${def.tPts}%;background:var(--orange);" title="Tasks"></div>
+              <div style="width:${def.rPts}%;background:var(--violet);" title="Roadmap"></div>
+              <div style="width:${def.jPts}%;background:var(--sky);" title="Journal"></div>
+            </div>
+            <div class="mono muted" style="font-size:10px;">H:${def.hPts} · T:${def.tPts} · R:${def.rPts} · J:${def.jPts}</div>
+          </div>
+        </div>
+
+        <div class="well" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="mono" style="font-size:10px;font-weight:800;color:var(--mint);">HABITS (${def.hDone}/${def.hTotal})</div>
+          ${d.habits.map((h, i) => `
+            <label class="list-row" style="cursor:pointer;">
+              <span style="display:flex;align-items:center;gap:8px;">
+                <input type="checkbox" ${h.d ? 'checked' : ''} onchange="toggleHabit('${d.iso}', ${i})" />
+                <span style="${h.d ? 'color:var(--mint);' : ''}">${esc(h.t)}</span>
+              </span>
+              <span class="mono" style="font-size:10px;color:${h.d ? 'var(--mint)' : 'var(--muted)'};">${h.d ? 'ON' : '—'}</span>
+            </label>`).join('')}
+        </div>
+
+        <div class="well" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="mono" style="font-size:10px;font-weight:800;color:var(--orange);">SCHEDULED TASKS (${d.tasks.length})</div>
+          ${d.tasks.length ? d.tasks.map((t, i) => `
+            <label class="list-row" style="cursor:pointer;">
+              <span style="display:flex;align-items:center;gap:8px;">
+                <input type="checkbox" ${t.d ? 'checked' : ''} onchange="toggleTask('${d.iso}', ${i})" />
+                <span style="${t.d ? 'text-decoration:line-through;color:var(--muted);' : ''}">${esc(t.t)}</span>
+              </span>
+              <span class="mono" style="font-size:9px;color:var(--orange);">${t.p}</span>
+            </label>`).join('') : '<div class="muted" style="font-size:12px;">No tasks scheduled for this date.</div>'}
+          <div style="display:flex;gap:6px;margin-top:4px;">
+            <input id="addTaskTitle" class="input" placeholder="Schedule task for this day..." />
+            <select id="addTaskPrio" class="select-el" style="width:82px;">
+              <option>HIGH</option><option selected>MED</option><option>LOW</option>
+            </select>
+            <button class="btn btn-orange" type="button" onclick="addTask('${d.iso}')">Add</button>
+          </div>
+        </div>
+
+        <div class="well" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="mono" style="font-size:10px;font-weight:800;color:var(--sky);">JOURNAL (${d.journals.length})</div>
+          ${d.journals.length ? d.journals.map(j => `<div class="list-row"><span>${esc(j)}</span></div>`).join('') : '<div class="muted" style="font-size:12px;">No journal written yet (+15 DEF when added).</div>'}
+          <div style="display:flex;gap:6px;margin-top:4px;">
+            <input id="addJournalNote" class="input" placeholder="Quick journal note..." />
+            <button class="btn btn-mint" type="button" onclick="addJournal('${d.iso}')">Log</button>
+          </div>
+        </div>
+
+        <div class="well" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="mono" style="font-size:10px;font-weight:800;color:var(--violet);">EVENTS / HOLIDAYS (${d.events.length})</div>
+          ${d.events.length ? d.events.map(ev => `<div class="list-row"><span style="color:var(--violet);">${esc(ev)}</span></div>`).join('') : '<div class="muted" style="font-size:12px;">No events marked.</div>'}
+          <div style="display:flex;gap:6px;margin-top:4px;">
+            <input id="addEventText" class="input" placeholder="Event or holiday name..." />
+            <button class="btn btn-violet" type="button" onclick="addEvent('${d.iso}')">Save</button>
+          </div>
+          <label style="display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted);cursor:pointer;">
+            <input type="checkbox" id="addEventHoliday" ${d.isHoliday ? 'checked' : ''} />
+            <span>Mark this date as an upcoming Holiday</span>
+          </label>
+        </div>
+      `;
+    }
+
+    function toggleHabit(iso, idx) {
+      const d = days.find(x => x.iso === iso);
+      if (d) { d.habits[idx].d = !d.habits[idx].d; renderStage(); renderDrawer(); }
+    }
+    function toggleTask(iso, idx) {
+      const d = days.find(x => x.iso === iso);
+      if (d) { d.tasks[idx].d = !d.tasks[idx].d; renderStage(); renderDrawer(); }
+    }
+    function addTask(iso) {
+      const t = document.getElementById('addTaskTitle').value.trim();
+      const p = document.getElementById('addTaskPrio').value;
+      if (!t) return;
+      const d = days.find(x => x.iso === iso);
+      if (d) {
+        d.tasks.push({ t, p, d: false });
+        renderStage();
+        renderDrawer();
+        showToast(`Scheduled "${t}" — would sync to Tasks module.`);
+      }
+    }
+    function addJournal(iso) {
+      const note = document.getElementById('addJournalNote').value.trim();
+      if (!note) return;
+      const d = days.find(x => x.iso === iso);
+      if (d) {
+        d.journals.push(note);
+        renderStage();
+        renderDrawer();
+        showToast('Journal logged — DEF score updated live!');
+      }
+    }
+    function addEvent(iso) {
+      const ev = document.getElementById('addEventText').value.trim();
+      const isHol = document.getElementById('addEventHoliday').checked;
+      const d = days.find(x => x.iso === iso);
+      if (!d) return;
+      if (ev) d.events.push(ev);
+      d.isHoliday = isHol;
+      renderStage();
+      renderDrawer();
+      showToast(isHol ? 'Marked as Holiday — bubble updated!' : 'Event saved.');
+    }
+
+    function openFormulaModal() { document.getElementById('formulaModal').classList.remove('hidden'); }
+    function closeFormulaModal() { document.getElementById('formulaModal').classList.add('hidden'); }
+
+    // Smooth drag-to-scroll for horizontal views 1–4
+    function bindHorizontalDrag() {
+      const el = document.querySelector('.h-scroll');
+      if (!el) return;
+      let isDown = false, startX = 0, scrollLeft = 0;
+      el.addEventListener('mousedown', (e) => {
+        if (e.target.closest('button, .chrono-card')) return;
+        isDown = true;
+        startX = e.pageX - el.offsetLeft;
+        scrollLeft = el.scrollLeft;
+      });
+      window.addEventListener('mouseup', () => { isDown = false; });
+      el.addEventListener('mousemove', (e) => {
+        if (!isDown) return;
+        e.preventDefault();
+        const x = e.pageX - el.offsetLeft;
+        el.scrollLeft = scrollLeft - (x - startX) * 1.25;
+      });
+      el.addEventListener('wheel', (e) => {
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          el.scrollLeft += e.deltaY;
+          e.preventDefault();
+        }
+      }, { passive: false });
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeFormulaModal();
+        closeDrawer();
+      }
+    });
+
+    renderStage();
+  </script>
+</body>
+</html>

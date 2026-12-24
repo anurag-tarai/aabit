@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -54,7 +55,17 @@ public interface ExperienceRepository extends JpaRepository<ExperienceEntry, UUI
             "AND e.deleted = false")
     long countMonthlyEntriesByUser(@Param("userId") UUID userId, @Param("year") int year, @Param("month") int month);
 
-    // Fetches all unencrypted entries for the migration pass
-    @Query("SELECT e FROM ExperienceEntry e WHERE e.user.id = :userId AND e.clientEncrypted = false AND e.deleted = false")
+    @Query("SELECT e FROM ExperienceEntry e WHERE e.user.id = :userId " +
+            "AND e.deleted = false AND e.timestamp >= :start AND e.timestamp < :end " +
+            "ORDER BY e.timestamp ASC")
+    List<ExperienceEntry> findActiveByUserIdAndTimestampBetween(
+            @Param("userId") UUID userId,
+            @Param("start") Instant start,
+            @Param("end") Instant end);
+
+    // Fetches all unencrypted entries for the migration pass (excludes readable day-highlight entries)
+    @Query("SELECT DISTINCT e FROM ExperienceEntry e WHERE e.user.id = :userId " +
+            "AND e.clientEncrypted = false AND e.deleted = false " +
+            "AND NOT EXISTS (SELECT t FROM e.tags t WHERE LOWER(t.name) = 'day-highlight')")
     List<ExperienceEntry> findLegacyEntries(@Param("userId") UUID userId);
 }

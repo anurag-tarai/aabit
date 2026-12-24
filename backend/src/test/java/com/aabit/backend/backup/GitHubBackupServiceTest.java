@@ -12,6 +12,10 @@ import com.aabit.backend.tasks.repository.TaskCategoryRepository;
 import com.aabit.backend.tasks.repository.TaskGateStateRepository;
 import com.aabit.backend.tasks.repository.TaskItemRepository;
 import com.aabit.backend.tasks.repository.TaskSubtaskRepository;
+import com.aabit.backend.timeline.entity.TimelineEvent;
+import com.aabit.backend.timeline.entity.TimelineHighlight;
+import com.aabit.backend.timeline.repository.TimelineEventRepository;
+import com.aabit.backend.timeline.repository.TimelineHighlightRepository;
 import com.aabit.backend.tracker.repository.ArcRuleRepository;
 import com.aabit.backend.tracker.repository.TrackerDailyLogRepository;
 import com.aabit.backend.tracker.repository.TrackerHabitRepository;
@@ -26,6 +30,7 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -50,6 +55,8 @@ class GitHubBackupServiceTest {
     @Mock TaskItemRepository taskItemRepo;
     @Mock TaskSubtaskRepository taskSubtaskRepo;
     @Mock TaskGateStateRepository taskGateRepo;
+    @Mock TimelineEventRepository timelineEventRepo;
+    @Mock TimelineHighlightRepository timelineHighlightRepo;
     @Spy ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
 
     @InjectMocks GitHubBackupService service;
@@ -85,6 +92,22 @@ class GitHubBackupServiceTest {
         subtask.setTaskId(taskId);
         subtask.setTitle("Update SHA on overwrite");
 
+        TimelineEvent event = TimelineEvent.builder()
+                .id(UUID.randomUUID())
+                .userId(userId)
+                .eventDate(LocalDate.of(2026, 12, 25))
+                .title("Christmas")
+                .isHoliday(true)
+                .build();
+
+        TimelineHighlight highlight = TimelineHighlight.builder()
+                .id(UUID.randomUUID())
+                .userId(userId)
+                .highlightDate(LocalDate.of(2026, 12, 24))
+                .text("Shipped Time Line module")
+                .tag("day-highlight")
+                .build();
+
         when(templateRepo.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(List.of());
         when(logRepo.findByUserId(userId)).thenReturn(List.of());
         when(ruleRepo.findByUserIdOrderByRuleGroupAscSortOrderAsc(userId)).thenReturn(List.of());
@@ -94,6 +117,8 @@ class GitHubBackupServiceTest {
         when(taskItemRepo.findByUserIdOrderByDeadlineAsc(userId)).thenReturn(List.of(task));
         when(taskSubtaskRepo.findByTaskIdInOrderBySortOrderAscCreatedAtAsc(List.of(taskId))).thenReturn(List.of(subtask));
         when(taskGateRepo.findById(userId)).thenReturn(Optional.empty());
+        when(timelineEventRepo.findByUserIdOrderByEventDateAscCreatedAtAsc(userId)).thenReturn(List.of(event));
+        when(timelineHighlightRepo.findByUserIdOrderByHighlightDateAsc(userId)).thenReturn(List.of(highlight));
 
         String json = service.exportSnapshotJson(userId);
         JsonNode root = objectMapper.readTree(json);
@@ -106,5 +131,11 @@ class GitHubBackupServiceTest {
         assertEquals(1, root.get("taskSubtasks").size());
         assertEquals("Update SHA on overwrite", root.get("taskSubtasks").get(0).get("title").asText());
         assertTrue(root.has("taskGateState"));
+        assertEquals(1, root.get("timelineEvents").size());
+        assertEquals("Christmas", root.get("timelineEvents").get(0).get("title").asText());
+        assertTrue(root.get("timelineEvents").get(0).get("isHoliday").asBoolean());
+        assertEquals(1, root.get("timelineHighlights").size());
+        assertEquals("Shipped Time Line module", root.get("timelineHighlights").get(0).get("text").asText());
+        assertEquals("day-highlight", root.get("timelineHighlights").get(0).get("tag").asText());
     }
 }
