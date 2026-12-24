@@ -1,0 +1,1855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aabit — Redesign Interactive Demo</title>
+  <style>
+    :root {
+      --bg: #121419;
+      --surface: #181C24;
+      --surface-elevated: #1E232E;
+      --well: #111318;
+      --border: #262B35;
+      --border-strong: #323846;
+      --text: #ECEFF4;
+      --muted: #8B92A0;
+      --orange: #FF471A;
+      --orange-soft: rgba(255, 71, 26, 0.14);
+      --mint: #4ADE80;
+      --mint-soft: rgba(74, 222, 128, 0.1);
+      --yellow: #FACC15;
+      --dropdown-bg: #14171D;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Simulated Red Warning Ambient Theme */
+    body.aabit-red-alert {
+      background:
+        radial-gradient(ellipse at 50% -10%, rgba(255, 71, 26, 0.14), transparent 55%),
+        radial-gradient(ellipse at 10% 100%, rgba(220, 38, 38, 0.08), transparent 45%),
+        #130D0E;
+    }
+    body.aabit-red-alert .pd-pod {
+      border-color: rgba(255, 71, 26, 0.34);
+    }
+
+    /* Focus Fullscreen Mode — hides all red warnings & maximizes current page */
+    body.focus-mode {
+      background: var(--bg) !important;
+    }
+    body.focus-mode .pd-pod {
+      border-color: var(--border) !important;
+    }
+    body.focus-mode #redBanner,
+    body.focus-mode #demoHeader,
+    body.focus-mode #floatingDock {
+      display: none !important;
+    }
+    body.focus-mode #appShell {
+      max-width: 100%;
+      padding: 18px 24px 36px;
+    }
+    #exitFocusPill {
+      display: none;
+      position: fixed;
+      top: 14px;
+      right: 18px;
+      z-index: 950;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: #14171D;
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    #exitFocusPill:hover {
+      border-color: var(--mint);
+      color: var(--mint);
+      transform: translateY(-1px);
+    }
+    body.focus-mode #exitFocusPill {
+      display: inline-flex;
+    }
+
+    /* Titanium Surface Primitives */
+    .pd-pod {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.28);
+    }
+    .dial-well {
+      background: var(--well);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+    }
+    .pd-pusher {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      border-radius: 6px;
+      background: #1E232D;
+      color: var(--text);
+      border: 1px solid #303644;
+      padding: 6px 11px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    .pd-pusher:hover { background: #262C39; border-color: #464E61; }
+    .pd-pusher-orange {
+      background: var(--orange);
+      color: #FFFFFF;
+      border: 1px solid #FF623B;
+      box-shadow: 0 2px 10px rgba(255, 71, 26, 0.22);
+    }
+    .pd-pusher-orange:hover { background: #EE3F14; }
+    .pd-pusher-mint {
+      background: rgba(74, 222, 128, 0.12);
+      color: var(--mint);
+      border: 1px solid rgba(74, 222, 128, 0.52);
+    }
+    .pd-pusher-mint:hover { background: rgba(74, 222, 128, 0.2); border-color: var(--mint); }
+    .pd-pusher-danger {
+      background: rgba(255, 71, 26, 0.12);
+      color: #FF7857;
+      border: 1px solid rgba(255, 71, 26, 0.45);
+    }
+    .pd-pusher-danger:hover { background: rgba(255, 71, 26, 0.2); border-color: var(--orange); }
+
+    /* Completely Opaque Dropdown Panels (no text bleed-through) */
+    .opaque-dropdown {
+      background: var(--dropdown-bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(255, 255, 255, 0.03);
+      z-index: 60;
+    }
+
+    /* Layout Shell */
+    #appShell {
+      width: 100%;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 16px 20px 64px;
+      transition: max-width 0.2s ease, padding 0.2s ease;
+    }
+
+    /* Red Warning Banner */
+    #redBanner {
+      margin-bottom: 14px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 71, 26, 0.65);
+      background: #270C0F;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 0 24px rgba(255, 71, 26, 0.16);
+    }
+    .red-banner-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      color: #FF6B47;
+      text-transform: uppercase;
+    }
+    .red-banner-desc {
+      font-size: 12px;
+      color: #FFD6CE;
+    }
+
+    /* Demo Top Switcher */
+    #demoHeader {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .brand-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+    }
+    .demo-tag {
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--well);
+      border: 1px solid var(--border-strong);
+      color: var(--mint);
+      letter-spacing: 0.06em;
+    }
+    .tab-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .tab-btn:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+    .tab-btn.active {
+      background: var(--well);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+    .tab-btn.active svg { color: var(--mint); }
+
+    /* Draggable Floating Dock */
+    #floatingDock {
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: 900;
+      will-change: transform;
+    }
+    #dockBtn {
+      width: 48px;
+      height: 48px;
+      border-radius: 999px;
+      background: #14171D;
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+      position: relative;
+      user-select: none;
+      touch-action: none;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    #dockBtn:hover { border-color: var(--mint); transform: scale(1.05); }
+    #dockBtn.alert-ring { box-shadow: 0 0 0 1px rgba(255, 71, 26, 0.7), 0 10px 28px rgba(0, 0, 0, 0.52); }
+    .dock-dot {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--orange);
+      box-shadow: 0 0 0 2px #14171D;
+      animation: pulseDot 1.6s infinite ease-in-out;
+    }
+    #dockPanel {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%) scale(0.95);
+      width: 204px;
+      background: #14171D;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 8px;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.75);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #dockPanel.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(-50%) scale(1);
+    }
+    .dock-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .dock-item:hover { background: var(--surface-elevated); color: var(--text); }
+    .dock-item.active { background: var(--well); border-color: var(--border-strong); color: var(--text); }
+    .dock-sep { height: 1px; background: var(--border); margin: 6px 4px; }
+
+    /* Shared Inputs */
+    .input-field, .textarea-field {
+      width: 100%;
+      background: var(--well);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      color: var(--text);
+      padding: 9px 11px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .input-field:focus, .textarea-field:focus {
+      border-color: var(--mint);
+      box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.14);
+    }
+    .mono { font-family: var(--font-mono); }
+    .muted { color: var(--muted); }
+    .hidden { display: none !important; }
+
+    /* Page Sections */
+    .page-view { display: none; }
+    .page-view.active { display: block; animation: fadeIn 0.18s ease; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ─── JOURNAL ─────────────────────────────────────────────────────────── */
+    .journal-wrap { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .journal-toolbar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 6px;
+      background: var(--well);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+    }
+    .fmt-btn {
+      padding: 4px 9px;
+      border-radius: 5px;
+      background: #1B1F28;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .fmt-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .search-grid {
+      display: grid;
+      grid-template-columns: 1fr 220px auto;
+      gap: 10px;
+      align-items: center;
+    }
+    @media (max-width: 720px) {
+      .search-grid { grid-template-columns: 1fr; }
+    }
+    .dropdown-anchor { position: relative; }
+    .tag-dropdown-list {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 6px);
+      max-height: 220px;
+      overflow-y: auto;
+      padding: 6px;
+    }
+    .dd-option {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .dd-option:hover { background: #222734; }
+    .dd-option .dd-meta { color: var(--muted); font-size: 10px; }
+    .entry-card { padding: 15px 16px; display: flex; flex-direction: column; gap: 10px; transition: border-color 0.14s ease; }
+    .entry-card:hover { border-color: var(--border-strong); }
+    .entry-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .star-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--well);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .star-btn:hover { color: var(--yellow); border-color: rgba(250, 204, 21, 0.45); }
+    .star-btn.starred {
+      color: var(--yellow);
+      border-color: rgba(250, 204, 21, 0.55);
+      background: rgba(250, 204, 21, 0.12);
+    }
+    .tag-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--well);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    /* ─── TRACKER ─────────────────────────────────────────────────────────── */
+    .tracker-table-wrap { overflow-x: auto; }
+    table.habit-table {
+      width: 100%;
+      min-width: 780px;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    table.habit-table th {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+      font-weight: 700;
+    }
+    table.habit-table th:first-child { text-align: left; padding-left: 10px; }
+    table.habit-table td {
+      padding: 8px 6px;
+      border-bottom: 1px solid #222630;
+      text-align: center;
+      vertical-align: middle;
+    }
+    table.habit-table td:first-child { text-align: left; padding-left: 10px; }
+    tr.cat-row td {
+      background: #13161C;
+      color: #9BA3B2;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Animated Whole-Row Broken No-Excuse Highlight */
+    @keyframes brokenRowPulse {
+      0%, 100% {
+        background-color: rgba(255, 71, 26, 0.09);
+        box-shadow: inset 3px 0 0 #FF471A;
+      }
+      50% {
+        background-color: rgba(255, 71, 26, 0.19);
+        box-shadow: inset 4px 0 0 #FF7857;
+      }
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.85); }
+    }
+    tr.broken-row td {
+      animation: brokenRowPulse 2.4s ease-in-out infinite;
+      border-bottom-color: rgba(255, 71, 26, 0.35);
+    }
+    tr.broken-row td:not(:first-child) {
+      box-shadow: none;
+    }
+    .broken-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(255, 71, 26, 0.22);
+      border: 1px solid rgba(255, 71, 26, 0.65);
+      color: #FF8264;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+    }
+    .noexc-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(255, 71, 26, 0.1);
+      border: 1px solid rgba(255, 71, 26, 0.42);
+      color: #FF6B47;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .habit-check {
+      width: 38px;
+      height: 27px;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      background: #171A22;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .habit-check:hover { border-color: #4B5368; color: var(--text); }
+    .habit-check.on {
+      background: rgba(74, 222, 128, 0.16);
+      border-color: rgba(74, 222, 128, 0.65);
+      color: var(--mint);
+    }
+    .icon-action {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 5px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .icon-action:hover { background: var(--well); border-color: var(--border-strong); color: var(--text); }
+    .icon-action.del:hover { color: #FF6B47; border-color: rgba(255, 71, 26, 0.45); background: rgba(255, 71, 26, 0.1); }
+
+    /* ─── ROADMAPS ────────────────────────────────────────────────────────── */
+    .rm-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .rm-left { grid-column: span 6; }
+    .rm-right { grid-column: span 6; }
+    @media (max-width: 920px) {
+      .rm-left, .rm-right { grid-column: span 12; }
+    }
+    .sprint-btn {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 6px 9px;
+      border-radius: 6px;
+      background: #1B1F29;
+      border: 1px solid #2D3342;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      min-width: 92px;
+      transition: all 0.13s ease;
+    }
+    .sprint-btn:hover { border-color: #485065; }
+    .sprint-btn.active {
+      background: rgba(74, 222, 128, 0.11);
+      border-color: rgba(74, 222, 128, 0.65);
+      color: var(--mint);
+    }
+    .seg-bar {
+      display: flex;
+      gap: 2px;
+      width: 100%;
+    }
+    .seg-bar span {
+      flex: 1;
+      height: 4px;
+      border-radius: 2px;
+      background: #2B313F;
+    }
+    .seg-bar span.done { background: var(--mint); }
+    .step-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #14171D;
+      cursor: pointer;
+      transition: border-color 0.13s ease, background 0.13s ease;
+    }
+    .step-row:hover { border-color: #3C4354; }
+    .step-row.selected { border-color: var(--orange); background: #1D1A1F; }
+    .rm-progress-track {
+      height: 6px;
+      width: 100%;
+      background: var(--well);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .rm-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--orange), var(--mint));
+      transition: width 0.25s ease;
+    }
+
+    /* ─── TASKS ───────────────────────────────────────────────────────────── */
+    .tasks-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .tasks-list { grid-column: span 7; }
+    .tasks-timer { grid-column: span 5; }
+    @media (max-width: 960px) {
+      .tasks-list, .tasks-timer { grid-column: span 12; }
+    }
+    .task-card {
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #14171D;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      transition: border-color 0.13s ease;
+    }
+    .task-card.running { border-color: var(--orange); background: #1D1719; }
+    .stat-tile {
+      background: var(--well);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+    .stat-lbl { font-family: var(--font-mono); font-size: 9px; color: var(--muted); letter-spacing: 0.08em; }
+    .stat-val { font-family: var(--font-mono); font-size: 13px; font-weight: 800; margin-top: 2px; }
+
+    /* Fullscreen Task Timer Overlay */
+    #fsTimerOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: radial-gradient(circle at 50% 35%, rgba(255, 71, 26, 0.07), #0B0D11 60%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px;
+      animation: fadeIn 0.2s ease;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 980;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 520px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.8);
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      z-index: 1100;
+      padding: 9px 16px;
+      border-radius: 8px;
+      background: #14171D;
+      border: 1px solid var(--mint);
+      color: var(--mint);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    #toast.err { border-color: var(--orange); color: #FF8264; }
+  </style>
+</head>
+<body class="aabit-red-alert">
+
+  <!-- Minimal Exit Focus Pill (visible only in Focus Fullscreen mode) -->
+  <button id="exitFocusPill" type="button" onclick="toggleFocusMode(false)">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>
+    <span>EXIT FOCUS (ESC)</span>
+  </button>
+
+  <!-- Draggable Floating Dock -->
+  <div id="floatingDock">
+    <div id="dockPanel">
+      <div style="display:flex;align-items:center;gap:8px;padding:6px 8px 10px;border-bottom:1px solid var(--border);margin-bottom:6px;">
+        <div style="width:24px;height:24px;border-radius:999px;background:rgba(74,222,128,0.16);border:1px solid rgba(74,222,128,0.4);color:var(--mint);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:10px;font-weight:800;">A</div>
+        <div>
+          <div class="mono" style="font-size:11px;font-weight:800;">AABIT</div>
+          <div class="mono muted" style="font-size:9px;letter-spacing:0.06em;">REDESIGN DEMO</div>
+        </div>
+      </div>
+      <button class="dock-item active" data-tab="journal" onclick="switchTab('journal', true)">
+        <span>Journal</span>
+      </button>
+      <button class="dock-item" data-tab="tracker" onclick="switchTab('tracker', true)">
+        <span>Tracker</span>
+        <span style="width:6px;height:6px;border-radius:999px;background:var(--orange);"></span>
+      </button>
+      <button class="dock-item" data-tab="roadmaps" onclick="switchTab('roadmaps', true)">
+        <span>Roadmaps</span>
+      </button>
+      <button class="dock-item" data-tab="tasks" onclick="switchTab('tasks', true)">
+        <span>Tasks</span>
+        <span style="width:6px;height:6px;border-radius:999px;background:var(--orange);"></span>
+      </button>
+      <div class="dock-sep"></div>
+      <button class="dock-item" style="color:var(--mint);" onclick="toggleFocusMode(true); setDockOpen(false);">
+        <span style="display:inline-flex;align-items:center;gap:6px;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          Focus Fullscreen
+        </span>
+      </button>
+    </div>
+    <button id="dockBtn" class="alert-ring" type="button" title="Drag to move · Click for menu">
+      <svg id="dockMenuIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+      <span class="dock-dot"></span>
+    </button>
+  </div>
+
+  <div id="appShell">
+    <!-- Simulated Global Red Warning Banner -->
+    <div id="redBanner">
+      <div style="display:flex;align-items:flex-start;gap:10px;min-width:0;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FF6B47" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <div>
+          <div><span class="red-banner-title">Red Warning</span> <span class="red-banner-desc">3 overdue HIGH priority task(s).</span></div>
+          <div><span class="red-banner-title">No-Excuse Streak Broken</span> <span class="red-banner-desc" id="bannerBrokenList">10:30 PM Phone Lock, Naam Japa — Complete today on Tracker to restore normal theme.</span></div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="pd-pusher pd-pusher-orange" type="button" onclick="switchTab('tasks')">Tasks</button>
+        <button class="pd-pusher pd-pusher-orange" type="button" onclick="switchTab('tracker')">Tracker</button>
+      </div>
+    </div>
+
+    <!-- Demo Navigation Bar -->
+    <header id="demoHeader">
+      <div class="brand-chip">
+        <span>AABIT</span>
+        <span class="demo-tag">REDESIGN DEMO</span>
+      </div>
+      <div class="tab-group">
+        <button class="tab-btn active" data-tab="journal" onclick="switchTab('journal')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          Journal
+        </button>
+        <button class="tab-btn" data-tab="tracker" onclick="switchTab('tracker')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          Tracker
+        </button>
+        <button class="tab-btn" data-tab="roadmaps" onclick="switchTab('roadmaps')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+          Roadmaps
+        </button>
+        <button class="tab-btn" data-tab="tasks" onclick="switchTab('tasks')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          Tasks
+        </button>
+      </div>
+      <button class="pd-pusher pd-pusher-mint" type="button" onclick="toggleFocusMode(true)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+        Focus Fullscreen
+      </button>
+    </header>
+
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+    <!-- TAB 1: JOURNAL                                                       -->
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+    <section id="view-journal" class="page-view active">
+      <div class="journal-wrap">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <h1 style="margin:0;font-size:20px;font-weight:800;letter-spacing:-0.01em;">Journal</h1>
+            <div class="mono muted" style="font-size:11px;">Unified Titanium theme · Opaque dropdowns · Best Vault favorites</div>
+          </div>
+          <button class="pd-pusher" type="button" onclick="toggleFocusMode(true)">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+            Full Screen
+          </button>
+        </div>
+
+        <!-- Composer (pd-pod) -->
+        <div class="pd-pod" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:15px;font-weight:700;">Today</span>
+            <span class="mono muted" style="font-size:10px;">ENCRYPTED VAULT</span>
+          </div>
+          <div class="journal-toolbar">
+            <button class="fmt-btn" type="button">H1</button>
+            <button class="fmt-btn" type="button">&lt;/&gt;</button>
+            <button class="fmt-btn" type="button">""</button>
+            <button class="fmt-btn" type="button">—</button>
+          </div>
+          <textarea class="textarea-field" id="journalDraft" rows="3" placeholder="What happened? What did you learn?"></textarea>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <input class="input-field mono" id="journalTagInput" placeholder="# Search or create tags..." style="font-size:12px;" />
+            <button class="pd-pusher pd-pusher-orange" type="button" onclick="addJournalEntry()" style="padding:9px 16px;">Log</button>
+          </div>
+        </div>
+
+        <!-- Unified Search & Filter Bar (matches Composer pd-pod + opaque dropdowns) -->
+        <div class="pd-pod" style="padding:12px 14px;position:relative;z-index:30;">
+          <div class="search-grid">
+            <div class="dropdown-anchor">
+              <div style="position:relative;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" style="position:absolute;left:11px;top:50%;transform:translateY(-50%);pointer-events:none;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input id="tagSearch" class="input-field mono" style="padding-left:32px;font-size:12px;" placeholder="Search tags (try typing 'f')..." autocomplete="off" onfocus="openTagMenu()" oninput="renderTagMenu()" />
+              </div>
+              <div id="tagMenu" class="opaque-dropdown tag-dropdown-list hidden"></div>
+            </div>
+
+            <div class="dropdown-anchor">
+              <button id="timeframeBtn" type="button" class="input-field mono" style="display:flex;align-items:center;justify-content:space-between;font-size:11px;cursor:pointer;" onclick="toggleTimeMenu()">
+                <span id="timeframeLabel">ALL TIME</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div id="timeMenu" class="opaque-dropdown tag-dropdown-list hidden">
+                <button class="dd-option" type="button" onclick="setTimeframe('ALL TIME')"><span>ALL TIME</span><span class="dd-meta">All entries</span></button>
+                <button class="dd-option" type="button" onclick="setTimeframe('TODAY')"><span>TODAY</span><span class="dd-meta">Last 24h</span></button>
+                <button class="dd-option" type="button" onclick="setTimeframe('THIS WEEK')"><span>THIS WEEK</span><span class="dd-meta">7 days</span></button>
+                <button class="dd-option" type="button" onclick="setTimeframe('THIS MONTH')"><span>THIS MONTH</span><span class="dd-meta">30 days</span></button>
+              </div>
+            </div>
+
+            <button id="bestVaultBtn" class="pd-pusher" type="button" onclick="toggleBestVaultFilter()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              Best Vault
+            </button>
+          </div>
+          <div id="activeFilterChipRow" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;"></div>
+        </div>
+
+        <!-- Entry Feed (unified pd-pod cards) -->
+        <div id="journalFeed" style="display:flex;flex-direction:column;gap:12px;"></div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+    <!-- TAB 2: TRACKER                                                       -->
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+    <section id="view-tracker" class="page-view">
+      <div class="pd-pod" style="padding:16px;display:flex;flex-direction:column;gap:14px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+          <div>
+            <div class="mono" style="font-size:12px;font-weight:800;letter-spacing:0.04em;">DAILY ANALOG HABIT MATRIX · MON–SUN</div>
+            <div class="muted" style="font-size:12px;">Broken No-Excuse rows breathe red until checked ON today. Categories are reusable and safe to merge.</div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button class="pd-pusher" type="button" onclick="openGroupCategoriesModal()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+              Group Categories
+            </button>
+            <button class="pd-pusher pd-pusher-orange" type="button" onclick="openHabitModal(null)">+ Add Habit</button>
+          </div>
+        </div>
+
+        <div class="tracker-table-wrap">
+          <table class="habit-table">
+            <thead>
+              <tr>
+                <th style="min-width:290px;">HABIT</th>
+                <th>MON<br /><span style="font-weight:400;font-size:10px;">Dec 21</span></th>
+                <th>TUE<br /><span style="font-weight:400;font-size:10px;">Dec 22</span></th>
+                <th>WED<br /><span style="font-weight:400;font-size:10px;">Dec 23</span></th>
+                <th style="color:var(--orange);">THU<br /><span style="font-weight:400;font-size:10px;color:var(--text);">Dec 24</span></th>
+                <th>FRI<br /><span style="font-weight:400;font-size:10px;">Dec 25</span></th>
+                <th>SAT<br /><span style="font-weight:400;font-size:10px;">Dec 26</span></th>
+                <th>SUN<br /><span style="font-weight:400;font-size:10px;">Dec 27</span></th>
+                <th style="text-align:right;padding-right:10px;">RATE</th>
+                <th style="width:74px;">ACTIONS</th>
+              </tr>
+            </thead>
+            <tbody id="trackerBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+    <!-- TAB 3: ROADMAPS                                                      -->
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+    <section id="view-roadmaps" class="page-view">
+      <div class="rm-grid">
+        <div class="pd-pod rm-left" style="padding:16px;display:flex;flex-direction:column;gap:14px;">
+          <!-- Roadmap Pills with Overall % -->
+          <div style="display:flex;flex-wrap:wrap;gap:6px;" id="rmProjectPills"></div>
+
+          <!-- Overall Progress Bar -->
+          <div class="dial-well" style="padding:10px 12px;display:flex;flex-direction:column;gap:6px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;" class="mono">
+              <span style="font-size:10px;color:var(--muted);" id="rmTitleLabel">ROADMAP</span>
+              <span style="font-size:11px;font-weight:800;color:var(--mint);" id="rmPctLabel">0% COMPLETED</span>
+            </div>
+            <div class="rm-progress-track"><div class="rm-progress-fill" id="rmProgressFill" style="width:0%"></div></div>
+          </div>
+
+          <!-- Toolbar with Edit / Copy / Activate / Delete -->
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            <button class="pd-pusher" type="button" onclick="openEditRoadmapModal()">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              Edit
+            </button>
+            <button class="pd-pusher pd-pusher-mint" type="button" onclick="copyCurrentRoadmap()">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              Copy
+            </button>
+            <button class="pd-pusher" type="button" id="rmActivateBtn" onclick="activateCurrentRoadmap()">Activate</button>
+            <button class="pd-pusher pd-pusher-danger" type="button" onclick="showToast('Demo: Delete uses a confirm dialog with linked session check.')">Delete</button>
+          </div>
+
+          <!-- Sprint Filter Pills with Segmented Progress Bars -->
+          <div style="display:flex;flex-wrap:wrap;gap:7px;" id="rmSprintPills"></div>
+
+          <!-- Steps List -->
+          <div style="display:flex;flex-direction:column;gap:7px;max-height:360px;overflow-y:auto;" id="rmStepsList"></div>
+        </div>
+
+        <div class="pd-pod rm-right" style="padding:16px;display:flex;flex-direction:column;gap:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+            <div>
+              <div class="mono" style="font-size:11px;color:var(--orange);" id="rmStudioMeta">COCKPIT STUDIO</div>
+              <div style="font-size:16px;font-weight:800;margin-top:2px;" id="rmStudioTitle">Select a step</div>
+            </div>
+            <button class="pd-pusher pd-pusher-orange" type="button" onclick="toggleFocusMode(true)">Fullscreen Studio</button>
+          </div>
+
+          <div class="dial-well" style="aspect-ratio:16/9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px;">
+            <div class="mono" style="font-size:10px;color:var(--mint);letter-spacing:0.08em;">STUDY RESOURCE PREVIEW</div>
+            <div style="font-size:15px;font-weight:700;" id="rmStudioResourceTitle">—</div>
+            <div class="muted" style="font-size:12px;max-width:340px;" id="rmStudioNote">Toggle step checkboxes on the left to watch sprint bars &amp; overall % update live.</div>
+          </div>
+
+          <div style="display:flex;gap:8px;">
+            <button class="pd-pusher pd-pusher-mint" style="flex:1;padding:10px;" type="button" onclick="toggleSelectedStep()">Mark / Unmark Step Complete</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+    <!-- TAB 4: TASKS                                                         -->
+    <!-- ════════════════════════════════════════════════════════════════════ -->
+    <section id="view-tasks" class="page-view">
+      <div class="tasks-grid">
+        <div class="pd-pod tasks-list" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div class="mono" style="font-size:12px;font-weight:800;">TASK QUEUE · 3</div>
+              <div class="muted" style="font-size:12px;">Click expand on the timer panel (or press <strong>F</strong>) for Fullscreen Focus Timer.</div>
+            </div>
+            <button class="pd-pusher pd-pusher-orange" type="button" onclick="showToast('Demo: Opens New Task modal.')">+ New Task</button>
+          </div>
+          <div id="tasksQueue" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+
+        <!-- Circular FocusTimerPanel with Fullscreen Button -->
+        <div class="pd-pod tasks-timer" style="padding:16px;display:flex;flex-direction:column;gap:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span class="mono" style="font-size:11px;font-weight:800;color:var(--mint);display:inline-flex;align-items:center;gap:6px;">
+              <span style="width:7px;height:7px;border-radius:999px;background:var(--mint);"></span>
+              <span id="timerStateLabel">FOCUSING</span>
+            </span>
+            <button class="pd-pusher pd-pusher-mint" type="button" onclick="openFsTimer()" title="Expand timer fullscreen (F)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+              Fullscreen Timer
+            </button>
+          </div>
+
+          <div style="text-align:center;">
+            <div style="font-size:15px;font-weight:800;" id="activeTaskTitle">Dalab Chatbot</div>
+            <div style="display:flex;justify-content:center;margin:14px 0 6px;">
+              <svg width="176" height="176" viewBox="0 0 180 180">
+                <circle cx="90" cy="90" r="76" fill="none" stroke="#232834" stroke-width="11" />
+                <circle id="timerRing" cx="90" cy="90" r="76" fill="none" stroke="#FF471A" stroke-width="11" stroke-linecap="round" transform="rotate(-90 90 90)" stroke-dasharray="477.5" stroke-dashoffset="110" style="transition:stroke-dashoffset 0.35s linear;" />
+                <text x="90" y="88" text-anchor="middle" fill="#ECEFF4" font-family="ui-monospace, monospace" font-size="26" font-weight="800" id="timerClockText">42:15</text>
+                <text x="90" y="110" text-anchor="middle" fill="#8B92A0" font-family="ui-monospace, monospace" font-size="11" id="timerEstText">of 60m est</text>
+              </svg>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+            <div class="stat-tile"><div class="stat-lbl">REMAINING</div><div class="stat-val" style="color:var(--mint);" id="statRem">17:45</div></div>
+            <div class="stat-tile"><div class="stat-lbl">OVERTIME</div><div class="stat-val" style="color:var(--orange);" id="statOver">0:00</div></div>
+            <div class="stat-tile"><div class="stat-lbl">EXTRA</div><div class="stat-val" style="color:var(--yellow);" id="statExtra">0:00</div></div>
+          </div>
+
+          <div class="dial-well" style="padding:10px 12px;display:flex;flex-direction:column;gap:7px;">
+            <div class="mono muted" style="font-size:10px;font-weight:700;">SUBTASKS</div>
+            <div id="inlineSubtasks" style="display:flex;flex-direction:column;gap:6px;"></div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button class="pd-pusher" id="pauseResumeBtn" type="button" onclick="toggleTimerPause()">Pause</button>
+            <button class="pd-pusher" type="button" onclick="showToast('Demo: Parked task back in queue.')">Park</button>
+          </div>
+          <button class="pd-pusher pd-pusher-mint" style="width:100%;padding:10px;" type="button" onclick="showToast('Task submitted as completed!')">Submit as Completed</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════════════ -->
+  <!-- FULLSCREEN FOCUS TIMER OVERLAY (Tasks)                                 -->
+  <!-- ══════════════════════════════════════════════════════════════════════ -->
+  <div id="fsTimerOverlay" class="hidden">
+    <div style="width:100%;max-width:1100px;display:flex;justify-content:space-between;align-items:center;gap:12px;">
+      <div class="mono" style="font-size:11px;font-weight:800;color:var(--mint);display:inline-flex;align-items:center;gap:7px;">
+        <span style="width:8px;height:8px;border-radius:999px;background:var(--mint);animation:pulseDot 1.6s infinite;"></span>
+        <span id="fsTimerStateLabel">DEEP FOCUS · FULLSCREEN TIMER</span>
+      </div>
+      <button class="pd-pusher" type="button" onclick="closeFsTimer()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>
+        Exit Fullscreen (ESC)
+      </button>
+    </div>
+
+    <div style="display:flex;flex-direction:column;align-items:center;gap:18px;width:100%;max-width:680px;">
+      <div style="text-align:center;">
+        <div class="mono muted" style="font-size:11px;letter-spacing:0.08em;">CURRENT TASK</div>
+        <h2 style="margin:4px 0 0;font-size:26px;font-weight:800;" id="fsTaskTitle">Dalab Chatbot</h2>
+      </div>
+
+      <svg width="286" height="286" viewBox="0 0 280 280">
+        <circle cx="140" cy="140" r="118" fill="none" stroke="#1E232E" stroke-width="14" />
+        <circle id="fsTimerRing" cx="140" cy="140" r="118" fill="none" stroke="#FF471A" stroke-width="14" stroke-linecap="round" transform="rotate(-90 140 140)" stroke-dasharray="741.4" stroke-dashoffset="170" style="transition:stroke-dashoffset 0.35s linear;" />
+        <text x="140" y="138" text-anchor="middle" fill="#ECEFF4" font-family="ui-monospace, monospace" font-size="52" font-weight="800" id="fsTimerClockText">42:15</text>
+        <text x="140" y="170" text-anchor="middle" fill="#8B92A0" font-family="ui-monospace, monospace" font-size="14" id="fsTimerEstText">of 60m estimate</text>
+      </svg>
+
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:100%;max-width:460px;">
+        <div class="stat-tile" style="padding:11px 8px;"><div class="stat-lbl">REMAINING</div><div class="stat-val" style="color:var(--mint);font-size:16px;" id="fsStatRem">17:45</div></div>
+        <div class="stat-tile" style="padding:11px 8px;"><div class="stat-lbl">OVERTIME</div><div class="stat-val" style="color:var(--orange);font-size:16px;" id="fsStatOver">0:00</div></div>
+        <div class="stat-tile" style="padding:11px 8px;"><div class="stat-lbl">EXTRA</div><div class="stat-val" style="color:var(--yellow);font-size:16px;" id="fsStatExtra">0:00</div></div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px;">
+        <button class="pd-pusher" type="button" onclick="pauseWithReason('Break')">Break</button>
+        <button class="pd-pusher" type="button" onclick="pauseWithReason('Interrupted')">Interrupted</button>
+        <button class="pd-pusher" type="button" onclick="pauseWithReason('Blocked')">Blocked</button>
+        <button class="pd-pusher" type="button" onclick="pauseWithReason('Context switch')">Context switch</button>
+      </div>
+
+      <div class="dial-well" style="width:100%;max-width:460px;padding:12px 14px;">
+        <div class="mono muted" style="font-size:10px;font-weight:700;margin-bottom:8px;">SUBTASKS</div>
+        <div id="fsSubtasks" style="display:flex;flex-direction:column;gap:7px;"></div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;width:100%;max-width:520px;">
+      <button class="pd-pusher" id="fsPauseResumeBtn" style="flex:1;padding:11px;" type="button" onclick="toggleTimerPause()">Pause</button>
+      <button class="pd-pusher" style="flex:1;padding:11px;" type="button" onclick="closeFsTimer(); showToast('Task parked back in queue.');">Park</button>
+      <button class="pd-pusher pd-pusher-mint" style="flex:1.4;padding:11px;" type="button" onclick="closeFsTimer(); showToast('Task submitted as completed!');">Submit as Completed</button>
+    </div>
+  </div>
+
+  <!-- Generic Modal Root -->
+  <div id="modalRoot" class="modal-backdrop hidden" onclick="closeModal()">
+    <div class="modal-card" onclick="event.stopPropagation()" id="modalContent"></div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    // ─── State ───────────────────────────────────────────────────────────────
+    let currentTab = 'journal';
+    let focusMode = false;
+    let toastTimer = null;
+
+    // Journal State
+    const journalTags = ['family', 'focus', 'fitness', 'aabit', 'don\'t forget', 'deep-work', 'life'];
+    let selectedTag = null;
+    let selectedTimeframe = 'ALL TIME';
+    let bestVaultOnly = false;
+    let entries = [
+      {
+        id: 'j1',
+        date: '18 Dec 2026 · 10:10 pm',
+        title: 'Aabit Improvement Notes',
+        body: '1. Ability to star best entries into Best Vault.\n2. Highlight selected sprint clearly with progress bars.\n3. Reuse categories across habits and prevent duplicate case variants like "Char" vs "CHARACTER".',
+        tags: ['aabit', 'focus'],
+        starred: true,
+      },
+      {
+        id: 'j2',
+        date: '16 Dec 2026 · 06:55 am',
+        title: 'Morning Walk & Family Call',
+        body: 'Kept phone away for the first hour after waking up. Called home and planned the weekend reset.',
+        tags: ['family', 'life', 'fitness'],
+        starred: false,
+      },
+      {
+        id: 'j3',
+        date: '12 Dec 2026 · 09:20 pm',
+        title: 'Things to Keep in Mind',
+        body: 'Review sprint completion weekly instead of chasing perfection daily. Keep categories minimal and reusable.',
+        tags: ['don\'t forget', 'aabit'],
+        starred: true,
+      },
+    ];
+
+    // Tracker State (intentionally includes duplicate case "Char" & "CHARACTER" for Group Categories demo)
+    let habits = [
+      { id: 'h1', category: 'CHARACTER', name: 'Rule Recall & Mindset', noExcuse: true, checks: [0, 0, 1, 0, 0, 0, 0], logCount: 14 },
+      { id: 'h2', category: 'Char', name: 'Zero Anime / Movie / Series', noExcuse: true, checks: [0, 0, 0, 0, 0, 0, 0], logCount: 9 },
+      { id: 'h3', category: 'CHARACTER', name: '10:30 PM Phone Lock', noExcuse: true, checks: [0, 1, 0, 0, 0, 0, 0], logCount: 11 },
+      { id: 'h4', category: 'CHARACTER', name: 'Naam Japa (Pre/Post Sleep)', noExcuse: true, checks: [0, 0, 0, 0, 0, 0, 0], logCount: 6 },
+      { id: 'h5', category: 'SEXUAL HEALTH', name: '20/20 Pushups & Squats', noExcuse: true, checks: [0, 0, 1, 0, 0, 0, 0], logCount: 8 },
+      { id: 'h6', category: 'OFFICE 9-6', name: 'New Habit Draft (No Logs Yet)', noExcuse: false, checks: [0, 0, 0, 0, 0, 0, 0], logCount: 0 },
+    ];
+    const TODAY_IDX = 3; // Thu Dec 24
+
+    // Roadmaps State
+    let roadmaps = [
+      {
+        id: 'rm1',
+        title: 'THE GRAND OMNIBUS ATELIER',
+        status: 'ACTIVE',
+        steps: [
+          { id: 's1', sprint: 1, title: 'S001 · Shoulder Pulls & Ghosted Lines', done: true },
+          { id: 's2', sprint: 1, title: 'S002 · Confident Curves & Sweeps', done: true },
+          { id: 's3', sprint: 1, title: 'S003 · Freehand Ellipses Control', done: true },
+          { id: 's4', sprint: 2, title: 'S004 · 3D Rotating Cube Grid', done: true },
+          { id: 's5', sprint: 2, title: 'S005 · T-Junction Overlaps & Depth', done: false },
+          { id: 's6', sprint: 2, title: 'S006 · Accuracy Freehand in Ink', done: false },
+          { id: 's7', sprint: 3, title: 'S007 · Gesture Line of Action', done: false },
+          { id: 's8', sprint: 3, title: 'S008 · Two-Minute Silhouette Drills', done: false },
+          { id: 's9', sprint: 3, title: 'S009 · Weight Shift & Balance', done: false },
+        ],
+      },
+      {
+        id: 'rm2',
+        title: 'ULTIMATE MICRO-TO-MACRO',
+        status: 'DRAFT',
+        steps: [
+          { id: 'm1', sprint: 1, title: 'Micro Line Weight Control', done: false },
+          { id: 'm2', sprint: 1, title: 'Cross-Contour Wrapping', done: false },
+          { id: 'm3', sprint: 2, title: 'Box Rotation in Perspective', done: false },
+        ],
+      },
+    ];
+    let selectedRmId = 'rm1';
+    let selectedSprint = 'ALL';
+    let selectedStepId = 's5';
+
+    // Tasks Timer State
+    const tasks = [
+      { id: 't1', title: 'Dalab Chatbot', cat: 'OFFICE LAB', estMin: 60, status: 'RUNNING', overdue: '9h 32m' },
+      { id: 't2', title: 'Aabit Enhancement Points', cat: 'LIFE', estMin: 25, status: 'QUEUE', overdue: '5h 36m' },
+      { id: 't3', title: 'Study Flow of Baano Docs', cat: 'OFFICE LAB', estMin: 45, status: 'QUEUE', overdue: '3h 17m' },
+    ];
+    let subtasks = [
+      { id: 'st1', title: 'Fix wrong notification badge', done: false },
+      { id: 'st2', title: 'Add fullscreen toggle shortcut (F)', done: true },
+      { id: 'st3', title: 'Verify overtime counter format', done: false },
+    ];
+    let timerRunning = true;
+    let timerElapsedSec = 42 * 60 + 15;
+    let timerEstSec = 60 * 60;
+    let timerExtraSec = 0;
+
+    // ─── Utils ───────────────────────────────────────────────────────────────
+    function showToast(msg, isErr = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'show' + (isErr ? ' err' : '');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.className = ''; }, 2600);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function fmtMMSS(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function openModal(html) {
+      document.getElementById('modalContent').innerHTML = html;
+      document.getElementById('modalRoot').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modalRoot').classList.add('hidden');
+    }
+
+    // ─── Global Focus Mode & Tab Switch ──────────────────────────────────────
+    function toggleFocusMode(on) {
+      focusMode = typeof on === 'boolean' ? on : !focusMode;
+      document.body.classList.toggle('focus-mode', focusMode);
+      if (focusMode) {
+        showToast('Focus Fullscreen ON — red warnings hidden (press ESC to exit).');
+      }
+    }
+
+    function switchTab(tab, closeDock = false) {
+      currentTab = tab;
+      document.querySelectorAll('.page-view').forEach(el => el.classList.toggle('active', el.id === 'view-' + tab));
+      document.querySelectorAll('[data-tab]').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+      if (closeDock) setDockOpen(false);
+    }
+
+    // ─── Draggable Floating Dock ─────────────────────────────────────────────
+    const dock = document.getElementById('floatingDock');
+    const dockBtn = document.getElementById('dockBtn');
+    const dockPanel = document.getElementById('dockPanel');
+    let dockPos = { x: Math.max(16, window.innerWidth - 64), y: Math.round(window.innerHeight / 2 - 24) };
+    let dockOpen = false;
+    let dragging = false, hasMoved = false, startPtr = { x: 0, y: 0 }, startPos = { x: 0, y: 0 };
+
+    function applyDockPos(animate) {
+      dock.style.transition = animate ? 'transform 320ms cubic-bezier(0.22,1,0.36,1)' : 'none';
+      dock.style.transform = `translate3d(${dockPos.x}px, ${dockPos.y}px, 0)`;
+      const openLeft = dockPos.x > window.innerWidth / 2;
+      dockPanel.style.left = openLeft ? 'auto' : '60px';
+      dockPanel.style.right = openLeft ? '60px' : 'auto';
+    }
+    function setDockOpen(open) {
+      dockOpen = open;
+      dockPanel.classList.toggle('open', dockOpen);
+    }
+    applyDockPos(false);
+
+    dockBtn.addEventListener('pointerdown', (e) => {
+      if (e.button > 0) return;
+      dockBtn.setPointerCapture(e.pointerId);
+      dragging = true; hasMoved = false;
+      startPtr = { x: e.clientX, y: e.clientY };
+      startPos = { ...dockPos };
+    });
+    dockBtn.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - startPtr.x, dy = e.clientY - startPtr.y;
+      if (!hasMoved && Math.hypot(dx, dy) < 6) return;
+      hasMoved = true;
+      setDockOpen(false);
+      dockPos.x = Math.max(16, Math.min(window.innerWidth - 64, startPos.x + dx));
+      dockPos.y = Math.max(16, Math.min(window.innerHeight - 64, startPos.y + dy));
+      applyDockPos(false);
+    });
+    dockBtn.addEventListener('pointerup', () => {
+      if (!dragging) return;
+      dragging = false;
+      if (!hasMoved) { setDockOpen(!dockOpen); return; }
+      dockPos.x = dockPos.x < window.innerWidth / 2 ? 16 : Math.max(16, window.innerWidth - 64);
+      applyDockPos(true);
+    });
+    document.addEventListener('mousedown', (e) => {
+      if (dockOpen && !dock.contains(e.target)) setDockOpen(false);
+      const tagMenu = document.getElementById('tagMenu');
+      const timeMenu = document.getElementById('timeMenu');
+      if (!e.target.closest('.dropdown-anchor')) {
+        tagMenu.classList.add('hidden');
+        timeMenu.classList.add('hidden');
+      }
+    });
+    window.addEventListener('resize', () => {
+      dockPos.x = dockPos.x < window.innerWidth / 2 ? 16 : Math.max(16, window.innerWidth - 64);
+      dockPos.y = Math.max(16, Math.min(window.innerHeight - 64, dockPos.y));
+      applyDockPos(false);
+    });
+
+    // ─── JOURNAL LOGIC ───────────────────────────────────────────────────────
+    function openTagMenu() {
+      document.getElementById('timeMenu').classList.add('hidden');
+      renderTagMenu();
+      document.getElementById('tagMenu').classList.remove('hidden');
+    }
+    function renderTagMenu() {
+      const q = document.getElementById('tagSearch').value.trim().toLowerCase();
+      const matches = journalTags.filter(t => !q || t.toLowerCase().includes(q));
+      const el = document.getElementById('tagMenu');
+      if (!matches.length) {
+        el.innerHTML = `<div class="dd-option" style="color:var(--muted);cursor:default;">No matching tags</div>`;
+        return;
+      }
+      el.innerHTML = matches.map(t => `
+        <button class="dd-option" type="button" onclick="selectTagFilter('${escapeHtml(t).replace(/'/g, "\\'")}')">
+          <span># ${escapeHtml(t)}</span>
+          <span class="dd-meta">${entries.filter(e => e.tags.includes(t)).length}</span>
+        </button>`).join('');
+    }
+    function selectTagFilter(tag) {
+      selectedTag = tag;
+      document.getElementById('tagSearch').value = '';
+      document.getElementById('tagMenu').classList.add('hidden');
+      renderJournal();
+    }
+    function toggleTimeMenu() {
+      document.getElementById('tagMenu').classList.add('hidden');
+      document.getElementById('timeMenu').classList.toggle('hidden');
+    }
+    function setTimeframe(tf) {
+      selectedTimeframe = tf;
+      document.getElementById('timeframeLabel').textContent = tf;
+      document.getElementById('timeMenu').classList.add('hidden');
+      renderJournal();
+    }
+    function toggleBestVaultFilter() {
+      bestVaultOnly = !bestVaultOnly;
+      const btn = document.getElementById('bestVaultBtn');
+      btn.className = bestVaultOnly ? 'pd-pusher pd-pusher-mint' : 'pd-pusher';
+      renderJournal();
+    }
+    function toggleEntryStar(id) {
+      const item = entries.find(e => e.id === id);
+      if (item) {
+        item.starred = !item.starred;
+        showToast(item.starred ? 'Added to Best Vault.' : 'Removed from Best Vault.');
+        renderJournal();
+      }
+    }
+    function addJournalEntry() {
+      const body = document.getElementById('journalDraft').value.trim();
+      const rawTag = document.getElementById('journalTagInput').value.trim().replace(/^#/, '').toLowerCase();
+      if (!body) return showToast('Write something before logging.', true);
+      if (rawTag && !journalTags.includes(rawTag)) journalTags.push(rawTag);
+      entries.unshift({
+        id: 'j' + Date.now(),
+        date: 'Just now',
+        title: body.split('\n')[0].slice(0, 42),
+        body,
+        tags: rawTag ? [rawTag] : ['life'],
+        starred: false,
+      });
+      document.getElementById('journalDraft').value = '';
+      document.getElementById('journalTagInput').value = '';
+      showToast('Logged entry to encrypted vault.');
+      renderJournal();
+    }
+    function renderJournal() {
+      const chips = document.getElementById('activeFilterChipRow');
+      const activeChips = [];
+      if (selectedTag) activeChips.push(`<button class="pd-pusher pd-pusher-mint" style="padding:3px 9px;font-size:10px;" onclick="selectedTag=null;renderJournal()"># ${escapeHtml(selectedTag)} ×</button>`);
+      if (bestVaultOnly) activeChips.push(`<button class="pd-pusher pd-pusher-mint" style="padding:3px 9px;font-size:10px;" onclick="toggleBestVaultFilter()">Best Vault ×</button>`);
+      chips.innerHTML = activeChips.join('');
+      chips.style.display = activeChips.length ? 'flex' : 'none';
+
+      const list = entries.filter(e => {
+        if (selectedTag && !e.tags.includes(selectedTag)) return false;
+        if (bestVaultOnly && !e.starred) return false;
+        return true;
+      });
+      const feed = document.getElementById('journalFeed');
+      if (!list.length) {
+        feed.innerHTML = `<div class="pd-pod" style="padding:26px;text-align:center;" class="muted"><span class="mono muted" style="font-size:12px;">No entries match these filters.</span></div>`;
+        return;
+      }
+      feed.innerHTML = list.map(e => `
+        <article class="pd-pod entry-card">
+          <div class="entry-head">
+            <span class="mono muted" style="font-size:11px;">${escapeHtml(e.date)}</span>
+            <button type="button" class="star-btn ${e.starred ? 'starred' : ''}" onclick="toggleEntryStar('${e.id}')">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="${e.starred ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              ${e.starred ? 'BEST VAULT' : 'STAR'}
+            </button>
+          </div>
+          <div style="font-size:15px;font-weight:700;">${escapeHtml(e.title)}</div>
+          <div style="font-size:13px;color:#C8CFDC;white-space:pre-line;">${escapeHtml(e.body)}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${e.tags.map(t => `<span class="tag-pill">#${escapeHtml(t)}</span>`).join('')}
+          </div>
+        </article>`).join('');
+    }
+
+    // ─── TRACKER LOGIC ───────────────────────────────────────────────────────
+    function getUniqueCategories() {
+      const map = new Map();
+      habits.forEach(h => {
+        const key = h.category.trim().toUpperCase();
+        if (!map.has(key)) map.set(key, h.category.trim().toUpperCase());
+      });
+      return Array.from(map.values());
+    }
+    function isBroken(h) {
+      return h.noExcuse && !h.checks[TODAY_IDX];
+    }
+    function renderTracker() {
+      const body = document.getElementById('trackerBody');
+      const grouped = new Map();
+      habits.forEach(h => {
+        const key = h.category;
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key).push(h);
+      });
+      let html = '';
+      for (const [cat, list] of grouped.entries()) {
+        html += `<tr class="cat-row"><td colspan="10">${escapeHtml(cat)} <span style="opacity:0.55;margin-left:6px;">(${list.length})</span></td></tr>`;
+        for (const h of list) {
+          const broken = isBroken(h);
+          const doneDays = h.checks.slice(0, TODAY_IDX + 1).filter(Boolean).length;
+          const pct = Math.round((doneDays / (TODAY_IDX + 1)) * 100);
+          html += `
+            <tr class="${broken ? 'broken-row' : ''}">
+              <td>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span style="font-weight:600;color:${broken ? '#FFE4DF' : 'var(--text)'};">${escapeHtml(h.name)}</span>
+                  <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                    ${broken ? '<span class="broken-badge">BROKEN</span>' : ''}
+                    ${h.noExcuse ? '<span class="noexc-badge">NO EXCUSE</span>' : ''}
+                  </div>
+                </div>
+              </td>
+              ${h.checks.map((v, i) => `
+                <td>
+                  <button type="button" class="habit-check ${v ? 'on' : ''}" onclick="toggleHabitCheck('${h.id}', ${i})" style="${i > TODAY_IDX && !v ? 'opacity:0.42;' : ''}">
+                    ${v ? 'ON' : '—'}
+                  </button>
+                </td>`).join('')}
+              <td class="mono" style="text-align:right;padding-right:10px;font-weight:800;color:${pct >= 75 ? 'var(--mint)' : 'var(--orange)'};">${pct}%</td>
+              <td>
+                <div style="display:flex;align-items:center;justify-content:center;gap:4px;">
+                  <button class="icon-action" title="Edit habit" onclick="openHabitModal('${h.id}')">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                  </button>
+                  <button class="icon-action del" title="Delete habit" onclick="openDeleteHabitModal('${h.id}')">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                  </button>
+                </div>
+              </td>
+            </tr>`;
+        }
+      }
+      body.innerHTML = html;
+
+      // Sync red banner broken list live
+      const brokenNames = habits.filter(isBroken).map(h => h.name);
+      const listEl = document.getElementById('bannerBrokenList');
+      listEl.textContent = brokenNames.length
+        ? `${brokenNames.join(', ')} — Complete today on Tracker to restore normal theme.`
+        : 'All No-Excuse habits completed today!';
+    }
+    function toggleHabitCheck(id, dayIdx) {
+      const h = habits.find(x => x.id === id);
+      if (!h) return;
+      h.checks[dayIdx] = h.checks[dayIdx] ? 0 : 1;
+      if (h.checks[dayIdx]) h.logCount++;
+      renderTracker();
+      if (dayIdx === TODAY_IDX && h.noExcuse && h.checks[dayIdx]) {
+        showToast(`Cleared broken warning on "${h.name}"!`);
+      }
+    }
+    function openHabitModal(editId) {
+      const existing = editId ? habits.find(h => h.id === editId) : null;
+      const cats = getUniqueCategories();
+      const currentCat = existing ? existing.category.toUpperCase() : cats[0] || 'CHARACTER';
+      openModal(`
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:14px;">
+          <span class="mono" style="font-size:12px;font-weight:800;color:var(--mint);">${existing ? 'EDIT HABIT' : 'ADD HABIT (REUSABLE CATEGORY)'}</span>
+          <button class="icon-action" onclick="closeModal()">×</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div>
+            <label class="mono muted" style="font-size:10px;display:block;margin-bottom:5px;">CATEGORY (CASE-NORMALIZED)</label>
+            <select id="hmCatSelect" class="input-field mono" style="background:var(--dropdown-bg);font-size:12px;" onchange="document.getElementById('hmNewCatWrap').classList.toggle('hidden', this.value !== '__NEW__')">
+              ${cats.map(c => `<option value="${escapeHtml(c)}" ${c === currentCat ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+              <option value="__NEW__">+ Create new category...</option>
+            </select>
+            <div id="hmNewCatWrap" class="hidden" style="margin-top:8px;">
+              <input id="hmNewCatInput" class="input-field mono" placeholder="e.g. DEEP WORK" style="font-size:12px;text-transform:uppercase;" />
+            </div>
+          </div>
+          <div>
+            <label class="mono muted" style="font-size:10px;display:block;margin-bottom:5px;">HABIT NAME</label>
+            <input id="hmNameInput" class="input-field" value="${existing ? escapeHtml(existing.name) : ''}" placeholder="e.g. 30-Min Reading" />
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;">
+            <input type="checkbox" id="hmNoExcuse" ${existing && existing.noExcuse ? 'checked' : ''} />
+            <span>Mark as <strong>No-Excuse</strong> (broken row animates red until checked today)</span>
+          </label>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+            <button class="pd-pusher" onclick="closeModal()">Cancel</button>
+            <button class="pd-pusher pd-pusher-orange" onclick="saveHabitModal(${editId ? `'${editId}'` : 'null'})">${existing ? 'Save Changes' : 'Add Habit'}</button>
+          </div>
+        </div>
+      `);
+    }
+    function saveHabitModal(editId) {
+      const sel = document.getElementById('hmCatSelect').value;
+      const cat = (sel === '__NEW__' ? document.getElementById('hmNewCatInput').value : sel).trim().toUpperCase();
+      const name = document.getElementById('hmNameInput').value.trim();
+      const noExcuse = document.getElementById('hmNoExcuse').checked;
+      if (!cat || !name) return showToast('Enter both category and habit name.', true);
+      if (editId) {
+        const h = habits.find(x => x.id === editId);
+        if (h) { h.category = cat; h.name = name; h.noExcuse = noExcuse; }
+        showToast(`Updated "${name}" under ${cat}.`);
+      } else {
+        habits.push({ id: 'h' + Date.now(), category: cat, name, noExcuse, checks: [0, 0, 0, 0, 0, 0, 0], logCount: 0 });
+        showToast(`Added "${name}" under ${cat}.`);
+      }
+      closeModal();
+      renderTracker();
+    }
+    function openGroupCategoriesModal() {
+      const counts = {};
+      habits.forEach(h => {
+        const norm = h.category.trim().toUpperCase();
+        if (!counts[norm]) counts[norm] = new Set();
+        counts[norm].add(h.category);
+      });
+      const dupes = Object.entries(counts).filter(([, s]) => s.size > 1);
+      openModal(`
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:14px;">
+          <span class="mono" style="font-size:12px;font-weight:800;color:var(--mint);">GROUP &amp; NORMALIZE CATEGORIES</span>
+          <button class="icon-action" onclick="closeModal()">×</button>
+        </div>
+        ${dupes.length ? `
+          <p style="font-size:13px;color:#C8CFDC;margin-top:0;">Detected duplicate / case-mismatched categories. Merging preserves 100% of check-in history:</p>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">
+            ${dupes.map(([target, set]) => `
+              <div class="dial-well" style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                <span class="mono" style="font-size:11px;color:#FF8264;">${Array.from(set).map(escapeHtml).join(' + ')}</span>
+                <span class="mono" style="font-size:11px;color:var(--mint);font-weight:800;">→ ${escapeHtml(target)}</span>
+              </div>`).join('')}
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button class="pd-pusher" onclick="closeModal()">Cancel</button>
+            <button class="pd-pusher pd-pusher-mint" onclick="mergeCategories()">Merge Safely</button>
+          </div>` : `
+          <p style="font-size:13px;color:var(--mint);margin-top:0;">All categories are already clean and normalized!</p>
+          <div style="display:flex;justify-content:flex-end;"><button class="pd-pusher" onclick="closeModal()">Close</button></div>`}
+      `);
+    }
+    function mergeCategories() {
+      habits.forEach(h => { h.category = h.category.trim().toUpperCase(); });
+      closeModal();
+      renderTracker();
+      showToast('Merged duplicate categories cleanly — 0 logs lost!');
+    }
+    function openDeleteHabitModal(id) {
+      const h = habits.find(x => x.id === id);
+      if (!h) return;
+      const blocked = h.logCount > 0;
+      openModal(`
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:14px;">
+          <span class="mono" style="font-size:12px;font-weight:800;color:${blocked ? '#FF6B47' : 'var(--text)'};">${blocked ? 'DELETE BLOCKED · LINKED DATA' : 'CONFIRM DELETE HABIT'}</span>
+          <button class="icon-action" onclick="closeModal()">×</button>
+        </div>
+        ${blocked ? `
+          <p style="font-size:13px;color:#FFD6CE;margin-top:0;">Cannot delete <strong>${escapeHtml(h.name)}</strong> because it has <strong>${h.logCount} linked check-in logs</strong>. Archive this tracker version instead to protect history.</p>
+          <div style="display:flex;justify-content:flex-end;"><button class="pd-pusher" onclick="closeModal()">Got It</button></div>` : `
+          <p style="font-size:13px;color:#C8CFDC;margin-top:0;">Permanently delete <strong>${escapeHtml(h.name)}</strong>? It has 0 linked check-in logs.</p>
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button class="pd-pusher" onclick="closeModal()">Cancel</button>
+            <button class="pd-pusher pd-pusher-danger" onclick="confirmDeleteHabit('${h.id}')">Delete Habit</button>
+          </div>`}
+      `);
+    }
+    function confirmDeleteHabit(id) {
+      habits = habits.filter(h => h.id !== id);
+      closeModal();
+      renderTracker();
+      showToast('Deleted habit with no linked logs.');
+    }
+
+    // ─── ROADMAPS LOGIC ──────────────────────────────────────────────────────
+    function rmPct(rm) {
+      if (!rm.steps.length) return 0;
+      return Math.round((rm.steps.filter(s => s.done).length / rm.steps.length) * 100);
+    }
+    function renderRoadmaps() {
+      const rm = roadmaps.find(r => r.id === selectedRmId) || roadmaps[0];
+      selectedRmId = rm.id;
+      const pct = rmPct(rm);
+
+      document.getElementById('rmProjectPills').innerHTML = roadmaps.map(r => `
+        <button type="button" class="pd-pusher ${r.id === rm.id ? 'pd-pusher-orange' : ''}" onclick="selectRoadmap('${r.id}')">
+          ${escapeHtml(r.title.split(' ').slice(0, 2).join(' '))} (${r.status}) · ${rmPct(r)}%
+        </button>`).join('');
+
+      document.getElementById('rmTitleLabel').textContent = `${rm.title} (${rm.status})`;
+      document.getElementById('rmPctLabel').textContent = `${rm.steps.filter(s => s.done).length}/${rm.steps.length} · ${pct}% COMPLETED`;
+      document.getElementById('rmProgressFill').style.width = `${pct}%`;
+      document.getElementById('rmActivateBtn').classList.toggle('hidden', rm.status === 'ACTIVE');
+
+      const sprints = Array.from(new Set(rm.steps.map(s => s.sprint))).sort((a, b) => a - b);
+      const allSegs = rm.steps.slice(0, 8).map(s => `<span class="${s.done ? 'done' : ''}"></span>`).join('');
+      let sprintHtml = `
+        <button type="button" class="sprint-btn ${selectedSprint === 'ALL' ? 'active' : ''}" onclick="selectedSprint='ALL';renderRoadmaps()">
+          <span>ALL ${rm.steps.length} · ${pct}%</span>
+          <div class="seg-bar">${allSegs}</div>
+        </button>`;
+      for (const n of sprints) {
+        const list = rm.steps.filter(s => s.sprint === n);
+        const done = list.filter(s => s.done).length;
+        const spct = Math.round((done / list.length) * 100);
+        const segs = list.map(s => `<span class="${s.done ? 'done' : ''}"></span>`).join('');
+        sprintHtml += `
+          <button type="button" class="sprint-btn ${selectedSprint === n ? 'active' : ''}" onclick="selectedSprint=${n};renderRoadmaps()">
+            <span>SPRINT ${n} · ${spct}%</span>
+            <div class="seg-bar">${segs}</div>
+          </button>`;
+      }
+      document.getElementById('rmSprintPills').innerHTML = sprintHtml;
+
+      const visible = rm.steps.filter(s => selectedSprint === 'ALL' || s.sprint === selectedSprint);
+      if (!rm.steps.some(s => s.id === selectedStepId) && rm.steps[0]) selectedStepId = rm.steps[0].id;
+      document.getElementById('rmStepsList').innerHTML = visible.map((s, idx) => `
+        <div class="step-row ${s.id === selectedStepId ? 'selected' : ''}" onclick="selectedStepId='${s.id}';renderRoadmaps()">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <button type="button" class="habit-check ${s.done ? 'on' : ''}" style="width:32px;height:24px;" onclick="event.stopPropagation();toggleStepDone('${s.id}')">${String(idx + 1).padStart(2, '0')}</button>
+            <div style="min-width:0;">
+              <div style="font-size:12px;font-weight:600;${s.done ? 'text-decoration:line-through;color:var(--muted);' : ''}">${escapeHtml(s.title)}</div>
+              <div class="mono muted" style="font-size:10px;">Sprint ${s.sprint}</div>
+            </div>
+          </div>
+          ${s.done ? '<span class="mono" style="font-size:10px;color:var(--mint);font-weight:800;">DONE</span>' : ''}
+        </div>`).join('');
+
+      const activeStep = rm.steps.find(s => s.id === selectedStepId) || rm.steps[0];
+      if (activeStep) {
+        document.getElementById('rmStudioMeta').textContent = `COCKPIT STUDIO · SPRINT ${activeStep.sprint}`;
+        document.getElementById('rmStudioTitle').textContent = activeStep.title;
+        document.getElementById('rmStudioResourceTitle').textContent = activeStep.title;
+      }
+    }
+    function selectRoadmap(id) {
+      selectedRmId = id;
+      selectedSprint = 'ALL';
+      const rm = roadmaps.find(r => r.id === id);
+      if (rm && rm.steps[0]) selectedStepId = rm.steps[0].id;
+      renderRoadmaps();
+    }
+    function toggleStepDone(stepId) {
+      const rm = roadmaps.find(r => r.id === selectedRmId);
+      const st = rm?.steps.find(s => s.id === stepId);
+      if (st) { st.done = !st.done; renderRoadmaps(); }
+    }
+    function toggleSelectedStep() { toggleStepDone(selectedStepId); }
+    function activateCurrentRoadmap() {
+      const rm = roadmaps.find(r => r.id === selectedRmId);
+      if (rm) { rm.status = 'ACTIVE'; renderRoadmaps(); showToast(`Activated "${rm.title}" (multiple active allowed).`); }
+    }
+    function copyCurrentRoadmap() {
+      const rm = roadmaps.find(r => r.id === selectedRmId);
+      if (!rm) return;
+      const copy = {
+        id: 'rm' + Date.now(),
+        title: rm.title + ' COPY',
+        status: 'DRAFT',
+        steps: rm.steps.map((s, i) => ({ ...s, id: 'cs' + Date.now() + '_' + i, done: false })),
+      };
+      roadmaps.push(copy);
+      selectedRmId = copy.id;
+      selectedSprint = 'ALL';
+      selectedStepId = copy.steps[0]?.id || '';
+      renderRoadmaps();
+      showToast(`Copied roadmap as "${copy.title}" (DRAFT).`);
+    }
+    function openEditRoadmapModal() {
+      const rm = roadmaps.find(r => r.id === selectedRmId);
+      if (!rm) return;
+      openModal(`
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:14px;">
+          <span class="mono" style="font-size:12px;font-weight:800;color:var(--mint);">EDIT ROADMAP</span>
+          <button class="icon-action" onclick="closeModal()">×</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div>
+            <label class="mono muted" style="font-size:10px;display:block;margin-bottom:5px;">ROADMAP TITLE</label>
+            <input id="rmEditTitle" class="input-field" value="${escapeHtml(rm.title)}" />
+          </div>
+          <div style="max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:7px;">
+            ${rm.steps.map((s, i) => `
+              <div style="display:flex;gap:6px;align-items:center;">
+                <span class="mono muted" style="font-size:10px;width:28px;">S${s.sprint}</span>
+                <input class="input-field rm-step-edit" data-idx="${i}" value="${escapeHtml(s.title)}" style="padding:6px 9px;font-size:12px;" />
+              </div>`).join('')}
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button class="pd-pusher" onclick="closeModal()">Cancel</button>
+            <button class="pd-pusher pd-pusher-orange" onclick="saveEditRoadmap()">Save Roadmap</button>
+          </div>
+        </div>
+      `);
+    }
+    function saveEditRoadmap() {
+      const rm = roadmaps.find(r => r.id === selectedRmId);
+      if (!rm) return;
+      const newTitle = document.getElementById('rmEditTitle').value.trim();
+      if (newTitle) rm.title = newTitle;
+      document.querySelectorAll('.rm-step-edit').forEach(inp => {
+        const idx = Number(inp.dataset.idx);
+        if (rm.steps[idx] && inp.value.trim()) rm.steps[idx].title = inp.value.trim();
+      });
+      closeModal();
+      renderRoadmaps();
+      showToast('Updated roadmap title & steps.');
+    }
+
+    // ─── TASKS & FULLSCREEN TIMER LOGIC ──────────────────────────────────────
+    function renderTasks() {
+      document.getElementById('tasksQueue').innerHTML = tasks.map(t => `
+        <div class="task-card ${t.status === 'RUNNING' ? 'running' : ''}">
+          <div style="min-width:0;">
+            <div class="mono" style="font-size:10px;color:#FF6B47;font-weight:700;">HIGH · ${escapeHtml(t.cat)} · overdue ${escapeHtml(t.overdue)}</div>
+            <div style="font-size:14px;font-weight:700;margin-top:2px;">${escapeHtml(t.title)}</div>
+          </div>
+          <span class="mono" style="font-size:10px;font-weight:800;color:${t.status === 'RUNNING' ? 'var(--mint)' : 'var(--muted)'};">${t.status}</span>
+        </div>`).join('');
+
+      const subHtml = subtasks.map(s => `
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:${s.done ? 'var(--muted)' : 'var(--text)'};">
+          <input type="checkbox" ${s.done ? 'checked' : ''} onchange="toggleSubtask('${s.id}')" />
+          <span style="${s.done ? 'text-decoration:line-through;' : ''}">${escapeHtml(s.title)}</span>
+        </label>`).join('');
+      document.getElementById('inlineSubtasks').innerHTML = subHtml;
+      document.getElementById('fsSubtasks').innerHTML = subHtml;
+    }
+    function toggleSubtask(id) {
+      const s = subtasks.find(x => x.id === id);
+      if (s) { s.done = !s.done; renderTasks(); }
+    }
+    function updateTimerUI() {
+      const rem = Math.max(0, timerEstSec - timerElapsedSec);
+      const over = Math.max(0, timerElapsedSec - timerEstSec);
+      const ratio = Math.min(1, timerElapsedSec / timerEstSec);
+
+      document.getElementById('timerClockText').textContent = fmtMMSS(timerElapsedSec);
+      document.getElementById('fsTimerClockText').textContent = fmtMMSS(timerElapsedSec);
+      document.getElementById('statRem').textContent = rem > 0 ? fmtMMSS(rem) : '—';
+      document.getElementById('fsStatRem').textContent = rem > 0 ? fmtMMSS(rem) : '—';
+      document.getElementById('statOver').textContent = fmtMMSS(over);
+      document.getElementById('fsStatOver').textContent = fmtMMSS(over);
+      document.getElementById('statExtra').textContent = fmtMMSS(timerExtraSec);
+      document.getElementById('fsStatExtra').textContent = fmtMMSS(timerExtraSec);
+
+      document.getElementById('timerRing').setAttribute('stroke-dashoffset', String(477.5 * (1 - ratio)));
+      document.getElementById('fsTimerRing').setAttribute('stroke-dashoffset', String(741.4 * (1 - ratio)));
+      document.getElementById('timerStateLabel').textContent = timerRunning ? 'FOCUSING' : 'PAUSED';
+      document.getElementById('fsTimerStateLabel').textContent = timerRunning ? 'DEEP FOCUS · FULLSCREEN TIMER' : 'PAUSED · TRACKING EXTRA TIME';
+      document.getElementById('pauseResumeBtn').textContent = timerRunning ? 'Pause' : 'Resume';
+      document.getElementById('fsPauseResumeBtn').textContent = timerRunning ? 'Pause' : 'Resume';
+    }
+    function toggleTimerPause() {
+      timerRunning = !timerRunning;
+      updateTimerUI();
+    }
+    function pauseWithReason(reason) {
+      timerRunning = false;
+      updateTimerUI();
+      showToast(`Paused (${reason}) — tracking extra time.`);
+    }
+    function openFsTimer() {
+      document.getElementById('fsTimerOverlay').classList.remove('hidden');
+      document.body.classList.add('focus-mode');
+    }
+    function closeFsTimer() {
+      document.getElementById('fsTimerOverlay').classList.add('hidden');
+      if (!focusMode) document.body.classList.remove('focus-mode');
+    }
+
+    setInterval(() => {
+      if (timerRunning) timerElapsedSec++;
+      else timerExtraSec++;
+      updateTimerUI();
+    }, 1000);
+
+    // Keyboard shortcuts: Esc exits fullscreen/modal; F opens fullscreen timer on Tasks
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (!document.getElementById('modalRoot').classList.contains('hidden')) closeModal();
+        else if (!document.getElementById('fsTimerOverlay').classList.contains('hidden')) closeFsTimer();
+        else if (focusMode) toggleFocusMode(false);
+        setDockOpen(false);
+      } else if ((e.key === 'f' || e.key === 'F') && currentTab === 'tasks' && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName || '')) {
+        openFsTimer();
+      }
+    });
+
+    // Boot
+    renderJournal();
+    renderTracker();
+    renderRoadmaps();
+    renderTasks();
+    updateTimerUI();
+  </script>
+</body>
+</html>

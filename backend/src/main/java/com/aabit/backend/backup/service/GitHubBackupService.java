@@ -5,11 +5,15 @@ import com.aabit.backend.backup.repository.BackupConfigRepository;
 import com.aabit.backend.roadmap.repository.RoadmapActivityLogRepository;
 import com.aabit.backend.roadmap.repository.RoadmapProjectRepository;
 import com.aabit.backend.roadmap.repository.RoadmapStepRepository;
+import com.aabit.backend.tasks.repository.TaskCategoryRepository;
+import com.aabit.backend.tasks.repository.TaskGateStateRepository;
+import com.aabit.backend.tasks.repository.TaskItemRepository;
+import com.aabit.backend.tasks.repository.TaskSubtaskRepository;
 import com.aabit.backend.tracker.repository.ArcRuleRepository;
 import com.aabit.backend.tracker.repository.TrackerDailyLogRepository;
 import com.aabit.backend.tracker.repository.TrackerHabitRepository;
 import com.aabit.backend.tracker.repository.TrackerTemplateRepository;
-import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,8 +35,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class GitHubBackupService {
 
-    private static final int MAX_SNAPSHOTS = 5;
-    private static final DateTimeFormatter TS_FMT = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
     private final BackupConfigRepository configRepo;
     private final TrackerTemplateRepository templateRepo;
@@ -42,6 +45,10 @@ public class GitHubBackupService {
     private final RoadmapProjectRepository projectRepo;
     private final RoadmapStepRepository stepRepo;
     private final RoadmapActivityLogRepository activityRepo;
+    private final TaskCategoryRepository taskCategoryRepo;
+    private final TaskItemRepository taskItemRepo;
+    private final TaskSubtaskRepository taskSubtaskRepo;
+    private final TaskGateStateRepository taskGateRepo;
     private final ObjectMapper objectMapper;
 
     private final HttpClient httpClient = HttpClient.newHttpClient();
@@ -119,10 +126,16 @@ public class GitHubBackupService {
             var projectIds = projects.stream().map(p -> p.getId()).toList();
             var steps = projectIds.isEmpty() ? List.of() : stepRepo.findByProjectIdInOrderBySortOrderAsc(projectIds);
             var activities = activityRepo.findByUserIdOrderByStartedAtDesc(userId);
+            var taskCategories = taskCategoryRepo.findByUserIdOrderByCreatedAtAsc(userId);
+            var taskItems = taskItemRepo.findByUserIdOrderByDeadlineAsc(userId);
+            var taskIds = taskItems.stream().map(t -> t.getId()).toList();
+            var taskSubtasks = taskIds.isEmpty() ? List.of()
+                    : taskSubtaskRepo.findByTaskIdInOrderBySortOrderAscCreatedAtAsc(taskIds);
+            var taskGateState = taskGateRepo.findById(userId).orElse(null);
 
             Map<String, Object> payload = new LinkedHashMap<>();
             payload.put("exportedAt", OffsetDateTime.now(ZoneOffset.UTC).toString());
-            payload.put("schema", "aabit-v2");
+            payload.put("schema", "aabit-v3");
             payload.put("trackerTemplates", templates);
             payload.put("trackerHabits", habits);
             payload.put("trackerDailyLogs", logs);
@@ -130,6 +143,10 @@ public class GitHubBackupService {
             payload.put("roadmapProjects", projects);
             payload.put("roadmapSteps", steps);
             payload.put("roadmapActivityLogs", activities);
+            payload.put("taskCategories", taskCategories);
+            payload.put("taskItems", taskItems);
+            payload.put("taskSubtasks", taskSubtasks);
+            payload.put("taskGateState", taskGateState);
 
             return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(payload);
         } catch (Exception e) {
@@ -156,11 +173,10 @@ public class GitHubBackupService {
 
         try {
             String json = exportSnapshotJson(userId);
-            String filename = "backup_" + TS_FMT.format(OffsetDateTime.now(ZoneOffset.UTC)) + ".json";
+            String filename = dailyBackupFilename(OffsetDateTime.now(ZoneOffset.UTC));
             String path = "backups/" + filename;
 
-            pushFileToGitHub(cfg, path, json, "aabit: snapshot " + filename);
-            pruneOldSnapshots(cfg);
+            pushFileToGitHub(cfg, path, json, "aabit: backup " + filename);
 
             cfg.setLastBackupAt(OffsetDateTime.now());
             cfg.setLastStatus("OK (" + filename + ")");
@@ -175,26 +191,25 @@ public class GitHubBackupService {
     }
 
     /**
-     * Keeps only the 5 newest backup_*.json files in GitHub backups/ directory.
+     * One complete backup file per UTC date (updated in place on dirty writes; Git keeps intra-day history).
      */
-    public List<String> selectSnapshotsToDelete(List<String> filenames) {
-        List<String> sortedDesc = filenames.stream()
-                .filter(n -> n.startsWith("backup_") && n.endsWith(".json"))
-                .sorted(Comparator.reverseOrder())
-                .toList();
-        if (sortedDesc.size() <= MAX_SNAPSHOTS) {
-            return List.of();
-        }
-        return sortedDesc.subList(MAX_SNAPSHOTS, sortedDesc.size());
+    public String dailyBackupFilename(OffsetDateTime timestamp) {
+        return "backup_" + DATE_FMT.format(timestamp.withOffsetSameInstant(ZoneOffset.UTC)) + ".json";
     }
 
     private void pushFileToGitHub(BackupConfig cfg, String path, String content, String message) throws Exception {
         String encoded = Base64.getEncoder().encodeToString(content.getBytes(StandardCharsets.UTF_8));
-        String body = objectMapper.writeValueAsString(Map.of(
-                "message", message,
-                "content", encoded,
-                "branch", cfg.getGithubBranch()
-        ));
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("message", message);
+        payload.put("content", encoded);
+        payload.put("branch", cfg.getGithubBranch());
+
+        String existingSha = fetchExistingFileSha(cfg, path);
+        if (existingSha != null && !existingSha.isBlank()) {
+            payload.put("sha", existingSha);
+        }
+
+        String body = objectMapper.writeValueAsString(payload);
 
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create("https://api.github.com/repos/" + cfg.getGithubRepo() + "/contents/" + path))
@@ -210,44 +225,23 @@ public class GitHubBackupService {
         }
     }
 
-    private void pruneOldSnapshots(BackupConfig cfg) throws Exception {
-        HttpRequest listReq = HttpRequest.newBuilder()
-                .uri(URI.create("https://api.github.com/repos/" + cfg.getGithubRepo() + "/contents/backups?ref=" + cfg.getGithubBranch()))
+    private String fetchExistingFileSha(BackupConfig cfg, String path) throws Exception {
+        HttpRequest getReq = HttpRequest.newBuilder()
+                .uri(URI.create("https://api.github.com/repos/" + cfg.getGithubRepo() + "/contents/" + path + "?ref=" + cfg.getGithubBranch()))
                 .header("Authorization", "Bearer " + cfg.getGithubToken())
                 .header("Accept", "application/vnd.github+json")
                 .GET()
                 .build();
 
-        HttpResponse<String> listResp = httpClient.send(listReq, HttpResponse.BodyHandlers.ofString());
-        if (listResp.statusCode() != 200) return;
-
-        List<Map<String, Object>> items = objectMapper.readValue(listResp.body(), new TypeReference<>() {});
-        List<String> names = items.stream().map(m -> String.valueOf(m.get("name"))).toList();
-        Set<String> toDelete = new HashSet<>(selectSnapshotsToDelete(names));
-        if (toDelete.isEmpty()) return;
-
-        for (Map<String, Object> item : items) {
-            String name = String.valueOf(item.get("name"));
-            if (!toDelete.contains(name)) continue;
-
-            String sha = String.valueOf(item.get("sha"));
-            String path = String.valueOf(item.get("path"));
-            String delBody = objectMapper.writeValueAsString(Map.of(
-                    "message", "aabit: prune old snapshot " + name,
-                    "sha", sha,
-                    "branch", cfg.getGithubBranch()
-            ));
-
-            HttpRequest delReq = HttpRequest.newBuilder()
-                    .uri(URI.create("https://api.github.com/repos/" + cfg.getGithubRepo() + "/contents/" + path))
-                    .header("Authorization", "Bearer " + cfg.getGithubToken())
-                    .header("Accept", "application/vnd.github+json")
-                    .header("Content-Type", "application/json")
-                    .method("DELETE", HttpRequest.BodyPublishers.ofString(delBody))
-                    .build();
-
-            httpClient.send(delReq, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> getResp = httpClient.send(getReq, HttpResponse.BodyHandlers.ofString());
+        if (getResp.statusCode() == 404) {
+            return null;
         }
+        if (getResp.statusCode() != 200) {
+            throw new IllegalStateException("GitHub GET failed (" + getResp.statusCode() + "): " + truncate(getResp.body(), 150));
+        }
+        JsonNode node = objectMapper.readTree(getResp.body());
+        return node.hasNonNull("sha") ? node.get("sha").asText() : null;
     }
 
     private String truncate(String s, int max) {

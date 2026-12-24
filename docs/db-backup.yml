@@ -1,0 +1,77 @@
+name: Daily Postgres DB Backup
+
+on:
+  schedule:
+    # Runs daily at 20:30 UTC (02:00 IST)
+    - cron: "30 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout backup repo
+        uses: actions/checkout@v4
+
+      - name: Install matching PostgreSQL client
+        env:
+          DB_URL: ${{ secrets.DB_URL }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client curl ca-certificates gnupg
+
+          SERVER_VER=$(psql "$DB_URL" -Atc "SHOW server_version_num;")
+          SERVER_MAJOR=$((SERVER_VER / 10000))
+          CLIENT_MAJOR=$(pg_dump --version | sed -E 's/.* ([0-9]+)\..*/\1/')
+          echo "Postgres server major: $SERVER_MAJOR | installed pg_dump major: $CLIENT_MAJOR"
+
+          if [ "$CLIENT_MAJOR" -lt "$SERVER_MAJOR" ]; then
+            sudo install -d /usr/share/postgresql-common/pgdg
+            curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg
+            echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq "postgresql-client-${SERVER_MAJOR}"
+          fi
+
+      - name: Run date-wise pg_dump
+        env:
+          DB_URL: ${{ secrets.DB_URL }}
+        run: |
+          set -euo pipefail
+          DATE=$(date -u +%Y-%m-%d)
+          OUT="db-dumps/aabit_${DATE}.sql.gz"
+          mkdir -p db-dumps
+
+          # Excludes backup_config row data so stored GitHub PATs are never committed
+          pg_dump "$DB_URL" \
+            --format=plain \
+            --no-owner \
+            --no-acl \
+            --clean \
+            --if-exists \
+            --exclude-table-data=public.backup_config \
+            | gzip -9 > "$OUT"
+
+          gzip -t "$OUT"
+          test -s "$OUT"
+          echo "Saved $OUT ($(du -h "$OUT" | cut -f1))"
+
+      - name: Commit and push backup
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add db-dumps/
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+
+          DATE=$(date -u +%Y-%m-%d)
+          git commit -m "db-backup: ${DATE}"
+          git push

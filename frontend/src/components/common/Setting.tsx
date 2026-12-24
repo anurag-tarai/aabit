@@ -486,8 +486,8 @@ export const Settings: React.FC = () => {
         )}
       </Section>
 
-      {/* GitHub Rolling 5-Snapshot Backup */}
-      <Section title="GitHub Rolling 5-Snapshot Backup" icon={<Database size={13} />}>
+      {/* GitHub Date-Wise Daily Backup */}
+      <Section title="GitHub Date-Wise Daily Backup" icon={<Database size={13} />}>
         <div className="space-y-3 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <input
@@ -521,7 +521,7 @@ export const Settings: React.FC = () => {
               onChange={(e) => setGhEnabled(e.target.checked)}
               className="aabit-chk"
             />
-            <span>Enable 1-minute dirty-write watcher (keeps last 5 snapshots, 0 idle commits)</span>
+            <span>Enable 1-minute dirty-write watcher (1 file per date, 0 idle commits)</span>
           </label>
           <div className="flex flex-wrap gap-2">
             <button
