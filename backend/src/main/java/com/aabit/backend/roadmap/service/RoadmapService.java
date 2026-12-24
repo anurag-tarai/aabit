@@ -82,22 +82,6 @@ public class RoadmapService {
         RoadmapProject target = projectRepo.findByIdAndUserId(projectId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("Roadmap project not found."));
 
-        Optional<RoadmapProject> currentActiveOpt = projectRepo.findFirstByUserIdAndStatus(userId, "ACTIVE");
-        if (currentActiveOpt.isPresent()) {
-            RoadmapProject active = currentActiveOpt.get();
-            if (!active.getId().equals(target.getId())) {
-                List<RoadmapStep> activeSteps = stepRepo.findByProjectIdOrderBySortOrderAsc(active.getId());
-                long remaining = activeSteps.stream().filter(s -> !Boolean.TRUE.equals(s.getCompleted())).count();
-                if (remaining > 0) {
-                    throw new IllegalStateException("FOCUS LOCK: Complete " + remaining
-                            + " remaining step(s) in \"" + active.getTitle() + "\" before activating another roadmap.");
-                }
-                active.setStatus("COMPLETED");
-                active.setCompletedAt(OffsetDateTime.now());
-                projectRepo.save(active);
-            }
-        }
-
         target.setStatus("ACTIVE");
         target.setCompletedAt(null);
         RoadmapProject saved = projectRepo.save(target);

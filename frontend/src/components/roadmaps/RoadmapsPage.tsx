@@ -13,7 +13,7 @@ function ytListId(url: string): string | null {
 }
 
 const ROADMAP_GUIDE_TIPS = [
-  { title: '1. Draft & Focus Lock', desc: 'Import unlimited DRAFT roadmaps; only 1 ACTIVE roadmap is allowed at a time so you finish what you start.' },
+  { title: '1. Draft & Activate Multiple', desc: 'Import unlimited DRAFT roadmaps and activate as many as you need simultaneously.' },
   { title: '2. Embedded Media', desc: 'Paste YouTube video or playlist links in url to watch right inside Cockpit Studio, or docs/article links to open externally.' },
   { title: '3. Timed Sessions', desc: 'Use Fullscreen Studio to study distraction-free and log session minutes + notes automatically.' },
 ];
@@ -369,7 +369,7 @@ export const RoadmapsPage: React.FC = () => {
           <div className="font-mono text-xs text-[#4ADE80] font-bold">CLEAN ROADMAP WORKSPACE</div>
           <div className="text-base font-bold text-[#ECEFF4]">No roadmaps imported yet for your account.</div>
           <p className="text-xs text-[#8B92A0] max-w-lg mx-auto">
-            Import a structured JSON learning roadmap (or generate one with any AI using Copy AI Prompt). Store unlimited DRAFT roadmaps; activate one at a time to stay focused.
+            Import a structured JSON learning roadmap (or generate one with any AI using Copy AI Prompt). Store DRAFT roadmaps and activate multiple at a time.
           </p>
           <div className="flex justify-center gap-2 pt-2">
             <button onClick={openImportModal} className="pd-pusher-orange px-4 py-2 text-xs font-mono font-bold uppercase">+ Import JSON Roadmap</button>
@@ -625,7 +625,7 @@ export const RoadmapsPage: React.FC = () => {
                 <li><span className="text-[#ECEFF4] font-mono">steps[]</span>: Group milestones using <span className="font-mono text-[#ECEFF4]">sprintNum</span>, <span className="font-mono text-[#ECEFF4]">sprint</span>, and <span className="font-mono text-[#ECEFF4]">day</span> for clean filtering.</li>
                 <li><span className="text-[#ECEFF4] font-mono">url</span>: YouTube videos/playlists embed directly inside Cockpit Studio; other links open as external resources.</li>
                 <li><span className="text-[#ECEFF4] font-mono">assign</span>: Write one concrete, hands-on drill per step so sessions stay action-focused.</li>
-                <li><strong>Focus Lock:</strong> Store unlimited <strong>DRAFT</strong> roadmaps — only <strong>1 ACTIVE</strong> roadmap can run at a time.</li>
+                <li><strong>Multiple Active:</strong> Store unlimited <strong>DRAFT</strong> roadmaps and activate multiple roadmaps whenever you want.</li>
               </ul>
             </div>
             <textarea

@@ -33,23 +33,20 @@ class RoadmapServiceTest {
     @InjectMocks RoadmapService service;
 
     @Test
-    void activateThrows409WhenAnotherActiveProjectHasRemainingSteps() {
+    void activateAllowsMultipleActiveRoadmapsSimultaneously() {
         UUID userId = UUID.randomUUID();
-        UUID activeId = UUID.randomUUID();
         UUID targetId = UUID.randomUUID();
 
-        RoadmapProject active = RoadmapProject.builder().id(activeId).userId(userId).title("Sketch").status("ACTIVE").build();
         RoadmapProject target = RoadmapProject.builder().id(targetId).userId(userId).title("Flute").status("DRAFT").build();
 
         when(projectRepo.findByIdAndUserId(targetId, userId)).thenReturn(Optional.of(target));
-        when(projectRepo.findFirstByUserIdAndStatus(userId, "ACTIVE")).thenReturn(Optional.of(active));
-        when(stepRepo.findByProjectIdOrderBySortOrderAsc(activeId)).thenReturn(List.of(
-                RoadmapStep.builder().id(UUID.randomUUID()).projectId(activeId).completed(false).sortOrder(0).build()
-        ));
+        when(projectRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(stepRepo.findByProjectIdOrderBySortOrderAsc(targetId)).thenReturn(List.of());
+        when(activityRepo.findByProjectIdInOrderByStartedAtDesc(List.of(targetId))).thenReturn(List.of());
 
-        IllegalStateException ex = assertThrows(IllegalStateException.class,
-                () -> service.activateProject(userId, targetId));
-        assertTrue(ex.getMessage().contains("FOCUS LOCK"));
+        ProjectResponse res = service.activateProject(userId, targetId);
+        assertEquals("ACTIVE", res.status());
+        assertNull(res.completedAt());
     }
 
     @Test
