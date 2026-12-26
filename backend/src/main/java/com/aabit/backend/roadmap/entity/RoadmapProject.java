@@ -24,6 +24,9 @@ public class RoadmapProject {
     @Column(nullable = false, length = 20)
     private String status;
 
+    @Column(nullable = false, length = 20)
+    private String mode;
+
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
@@ -34,5 +37,6 @@ public class RoadmapProject {
     void onCreate() {
         if (createdAt == null) createdAt = OffsetDateTime.now();
         if (status == null) status = "DRAFT";
+        if (mode == null || mode.isBlank()) mode = "LINEAR";
     }
 }

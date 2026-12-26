@@ -18,12 +18,14 @@ public final class RoadmapDtos {
             String day,
             @NotBlank(message = "Step title is required") String title,
             String url,
-            String assign
+            String assign,
+            Integer targetMinutes
     ) {}
 
     public record ImportProjectRequest(
             @NotBlank(message = "Project title is required") String title,
-            @NotEmpty(message = "At least one step is required") @Valid List<StepInput> steps
+            @NotEmpty(message = "At least one step is required") @Valid List<StepInput> steps,
+            String mode
     ) {}
 
     public record LogActivityRequest(
@@ -44,7 +46,12 @@ public final class RoadmapDtos {
             String url,
             String assign,
             boolean done,
-            int sortOrder
+            int sortOrder,
+            int targetMinutes,
+            int practicedMinutes,
+            int sessionCount,
+            OffsetDateTime lastPracticedAt,
+            String balanceStatus
     ) {}
 
     public record ActivityLogResponse(
@@ -66,6 +73,10 @@ public final class RoadmapDtos {
             OffsetDateTime completedAt,
             int totalMinutes,
             List<StepResponse> steps,
-            List<ActivityLogResponse> activityLogs
+            List<ActivityLogResponse> activityLogs,
+            String mode,
+            int exploredSteps,
+            int balancedSteps,
+            int overSpentSteps
     ) {}
 }

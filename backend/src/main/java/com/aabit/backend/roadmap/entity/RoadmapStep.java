@@ -40,4 +40,13 @@ public class RoadmapStep {
 
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder;
+
+    @Column(name = "target_minutes", nullable = false)
+    private Integer targetMinutes;
+
+    @PrePersist
+    void onCreate() {
+        if (completed == null) completed = false;
+        if (targetMinutes == null || targetMinutes <= 0) targetMinutes = 30;
+    }
 }

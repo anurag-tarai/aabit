@@ -52,6 +52,9 @@ export interface RuleItem {
   sortOrder?: number;
 }
 
+export type RoadmapMode = 'LINEAR' | 'PRACTICE';
+export type StepBalanceStatus = 'NEW' | 'ACTIVE' | 'BALANCED' | 'OVER_SPENT';
+
 export interface RoadmapStep {
   id: string;
   sprintNum: number;
@@ -62,6 +65,11 @@ export interface RoadmapStep {
   assign: string;
   done: boolean;
   sortOrder: number;
+  targetMinutes: number;
+  practicedMinutes: number;
+  sessionCount: number;
+  lastPracticedAt: string | null;
+  balanceStatus: StepBalanceStatus;
 }
 
 export interface RoadmapActivityLog {
@@ -79,9 +87,13 @@ export interface RoadmapProject {
   id: string;
   title: string;
   status: 'DRAFT' | 'ACTIVE' | 'COMPLETED';
+  mode: RoadmapMode;
   createdAt: string;
   completedAt: string | null;
   totalMinutes: number;
+  exploredSteps: number;
+  balancedSteps: number;
+  overSpentSteps: number;
   steps: RoadmapStep[];
   activityLogs: RoadmapActivityLog[];
 }
@@ -115,8 +127,19 @@ export const trackerApi = {
 
 export const roadmapApi = {
   list: () => api.get<RoadmapProject[]>('/roadmaps').then(r => r.data),
-  importProject: (title: string, steps: Array<{ sprintNum?: number; sprint?: string; day?: string; title: string; url?: string; assign?: string }>) =>
-    api.post<RoadmapProject>('/roadmaps/import', { title, steps }).then(r => r.data),
+  importProject: (
+    title: string,
+    steps: Array<{
+      sprintNum?: number;
+      sprint?: string;
+      day?: string;
+      title: string;
+      url?: string;
+      assign?: string;
+      targetMinutes?: number;
+    }>,
+    mode?: RoadmapMode
+  ) => api.post<RoadmapProject>('/roadmaps/import', { title, steps, mode }).then(r => r.data),
   activate: (projectId: string) =>
     api.post<RoadmapProject>(`/roadmaps/${projectId}/activate`).then(r => r.data),
   toggleStep: (stepId: string) =>

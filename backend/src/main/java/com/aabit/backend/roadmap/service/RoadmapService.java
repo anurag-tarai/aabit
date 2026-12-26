@@ -55,11 +55,13 @@ public class RoadmapService {
                 .userId(userId)
                 .title(req.title().trim())
                 .status("DRAFT")
+                .mode(normalizeMode(req.mode()))
                 .build());
 
         List<RoadmapStep> steps = new ArrayList<>(req.steps().size());
         for (int i = 0; i < req.steps().size(); i++) {
             StepInput in = req.steps().get(i);
+            int targetMins = (in.targetMinutes() != null && in.targetMinutes() >= 5) ? in.targetMinutes() : 30;
             steps.add(RoadmapStep.builder()
                     .projectId(project.getId())
                     .sprintNum(in.sprintNum() != null ? in.sprintNum() : 1)
@@ -70,6 +72,7 @@ public class RoadmapService {
                     .assignment(in.assign() != null ? in.assign().trim() : "")
                     .completed(false)
                     .sortOrder(i)
+                    .targetMinutes(targetMins)
                     .build());
         }
         List<RoadmapStep> savedSteps = stepRepo.saveAll(steps);
@@ -173,24 +176,64 @@ public class RoadmapService {
         dirtyTracker.markDirty(userId);
     }
 
+    private String normalizeMode(String raw) {
+        if (raw != null) {
+            String trimmed = raw.trim().toUpperCase(Locale.ROOT);
+            if ("PRACTICE".equals(trimmed) || "PRACTICE_DECK".equals(trimmed)) {
+                return "PRACTICE";
+            }
+        }
+        return "LINEAR";
+    }
+
     private ProjectResponse toResponse(
             RoadmapProject p,
             List<RoadmapStep> steps,
             List<RoadmapActivityLog> logs,
             Map<UUID, RoadmapStep> stepLookup) {
+        Map<UUID, List<RoadmapActivityLog>> logsByStep = logs.stream()
+                .filter(l -> l.getStepId() != null)
+                .collect(Collectors.groupingBy(RoadmapActivityLog::getStepId));
+
         List<StepResponse> stepDtos = steps.stream()
-                .map(s -> new StepResponse(
-                        s.getId(),
-                        s.getSprintNum(),
-                        s.getSprintLabel(),
-                        s.getDayRange(),
-                        s.getTitle(),
-                        s.getResourceUrl() != null ? s.getResourceUrl() : "",
-                        s.getAssignment() != null ? s.getAssignment() : "",
-                        Boolean.TRUE.equals(s.getCompleted()),
-                        s.getSortOrder()
-                ))
+                .map(s -> {
+                    List<RoadmapActivityLog> stepLogs = logsByStep.getOrDefault(s.getId(), List.of());
+                    int target = (s.getTargetMinutes() != null && s.getTargetMinutes() > 0) ? s.getTargetMinutes() : 30;
+                    int practiced = stepLogs.stream().mapToInt(RoadmapActivityLog::getDurationMinutes).sum();
+                    int sessionCount = stepLogs.size();
+                    OffsetDateTime lastPracticedAt = stepLogs.stream()
+                            .map(RoadmapActivityLog::getStartedAt)
+                            .filter(Objects::nonNull)
+                            .max(Comparator.naturalOrder())
+                            .orElse(null);
+                    String balanceStatus = practiced == 0
+                            ? "NEW"
+                            : (practiced * 2 >= target * 3
+                                ? "OVER_SPENT"
+                                : (practiced >= target ? "BALANCED" : "ACTIVE"));
+
+                    return new StepResponse(
+                            s.getId(),
+                            s.getSprintNum(),
+                            s.getSprintLabel(),
+                            s.getDayRange(),
+                            s.getTitle(),
+                            s.getResourceUrl() != null ? s.getResourceUrl() : "",
+                            s.getAssignment() != null ? s.getAssignment() : "",
+                            Boolean.TRUE.equals(s.getCompleted()),
+                            s.getSortOrder(),
+                            target,
+                            practiced,
+                            sessionCount,
+                            lastPracticedAt,
+                            balanceStatus
+                    );
+                })
                 .toList();
+
+        int exploredSteps = (int) stepDtos.stream().filter(s -> s.practicedMinutes() > 0).count();
+        int balancedSteps = (int) stepDtos.stream().filter(s -> "BALANCED".equals(s.balanceStatus())).count();
+        int overSpentSteps = (int) stepDtos.stream().filter(s -> "OVER_SPENT".equals(s.balanceStatus())).count();
 
         int totalMinutes = logs.stream().mapToInt(RoadmapActivityLog::getDurationMinutes).sum();
         List<ActivityLogResponse> logDtos = logs.stream().map(l -> {
@@ -216,7 +259,11 @@ public class RoadmapService {
                 p.getCompletedAt(),
                 totalMinutes,
                 stepDtos,
-                logDtos
+                logDtos,
+                normalizeMode(p.getMode()),
+                exploredSteps,
+                balancedSteps,
+                overSpentSteps
         );
     }
 }

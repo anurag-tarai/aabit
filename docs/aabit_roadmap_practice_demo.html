@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aabit — Roadmap Practice Deck Demo (0 New Tables)</title>
+  <style>
+    :root {
+      --bg: #121419;
+      --surface: #181C24;
+      --surface-elevated: #1E232E;
+      --well: #111318;
+      --border: #262B35;
+      --border-strong: #323846;
+      --text: #ECEFF4;
+      --muted: #8B92A0;
+      --orange: #FF471A;
+      --mint: #4ADE80;
+      --amber: #F59E0B;
+      --sky: #38BDF8;
+      --violet: #A78BFA;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono { font-family: var(--font-mono); }
+    .muted { color: var(--muted); }
+    .hidden { display: none !important; }
+
+    /* Titanium Primitives */
+    .pd-pod {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.3);
+    }
+    .dial-well {
+      background: var(--well);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .pd-pusher {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      border-radius: 6px;
+      background: #1D222D;
+      color: var(--text);
+      border: 1px solid #303644;
+      padding: 6px 11px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      transition: all 0.14s ease;
+    }
+    .pd-pusher:hover { background: #262C3A; border-color: #485167; }
+    .pd-pusher-orange {
+      background: var(--orange);
+      color: #FFFFFF;
+      border: 1px solid #FF643D;
+      box-shadow: 0 2px 10px rgba(255, 71, 26, 0.24);
+    }
+    .pd-pusher-orange:hover { background: #EA3E13; }
+    .pd-pusher-mint {
+      background: rgba(74, 222, 128, 0.12);
+      color: var(--mint);
+      border: 1px solid rgba(74, 222, 128, 0.52);
+    }
+    .pd-pusher-mint:hover { background: rgba(74, 222, 128, 0.2); border-color: var(--mint); }
+    .pd-pusher-amber {
+      background: rgba(245, 158, 11, 0.13);
+      color: var(--amber);
+      border: 1px solid rgba(245, 158, 11, 0.52);
+    }
+    .pd-pusher-amber:hover { background: rgba(245, 158, 11, 0.22); }
+    .pd-pusher-sky {
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--sky);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+
+    /* Shell */
+    .shell {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 18px 20px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+    }
+    .brand-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-chip {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--well);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+    }
+    .mode-badge {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+
+    /* Balance KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr) auto;
+      gap: 10px;
+      align-items: stretch;
+    }
+    @media (max-width: 980px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi-card {
+      padding: 11px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+    }
+    .kpi-label {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+    .kpi-sub { font-size: 11px; color: var(--muted); }
+
+    /* Main Split Layout */
+    .main-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .col-left { grid-column: span 6; display: flex; flex-direction: column; gap: 12px; }
+    .col-right { grid-column: span 6; display: flex; flex-direction: column; gap: 14px; }
+    @media (max-width: 980px) {
+      .col-left, .col-right { grid-column: span 12; }
+    }
+
+    /* Level Pills with Segmented Progress Bars */
+    .level-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .lvl-btn {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 5px 9px;
+      min-width: 72px;
+      border-radius: 6px;
+      background: #1B1F29;
+      border: 1px solid #2D3342;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.13s ease;
+    }
+    .lvl-btn:hover { border-color: #4A536A; }
+    .lvl-btn.active {
+      background: rgba(74, 222, 128, 0.12);
+      border-color: rgba(74, 222, 128, 0.65);
+      color: var(--mint);
+    }
+    .seg-bar {
+      display: flex;
+      gap: 2px;
+      width: 100%;
+    }
+    .seg-bar span {
+      flex: 1;
+      height: 3.5px;
+      border-radius: 2px;
+      background: #2B313F;
+    }
+    .seg-bar span.done { background: var(--mint); }
+    .seg-bar span.over { background: var(--amber); }
+
+    /* Balance Filter Chips */
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .f-chip {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--well);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.13s ease;
+    }
+    .f-chip:hover { color: var(--text); border-color: var(--border-strong); }
+    .f-chip.active {
+      background: rgba(74, 222, 128, 0.12);
+      border-color: rgba(74, 222, 128, 0.55);
+      color: var(--mint);
+    }
+    .f-chip.active.warn {
+      background: rgba(245, 158, 11, 0.15);
+      border-color: rgba(245, 158, 11, 0.6);
+      color: var(--amber);
+    }
+
+    /* Exercise Rows */
+    .exercise-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 540px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .exercise-list::-webkit-scrollbar { width: 6px; }
+    .exercise-list::-webkit-scrollbar-thumb { background: #2B313F; border-radius: 999px; }
+
+    .ex-row {
+      padding: 11px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #14171E;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+      transition: border-color 0.13s ease, background 0.13s ease;
+    }
+    .ex-row:hover { border-color: #3D4557; }
+    .ex-row.selected { border-color: var(--orange); background: #1E191B; }
+    .ex-row.suggested { border-color: var(--sky); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35); }
+    .ex-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .ex-num {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 7px;
+      border-radius: 5px;
+      background: #1E232D;
+      border: 1px solid #2E3545;
+      color: #CBD5E1;
+      flex-shrink: 0;
+    }
+    .ex-num.done {
+      background: rgba(74, 222, 128, 0.14);
+      border-color: rgba(74, 222, 128, 0.52);
+      color: var(--mint);
+    }
+    .ex-num.over {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.55);
+      color: var(--amber);
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .st-new { background: rgba(148, 163, 184, 0.12); color: #94A3B8; border: 1px solid rgba(148, 163, 184, 0.32); }
+    .st-active { background: rgba(56, 189, 248, 0.12); color: var(--sky); border: 1px solid rgba(56, 189, 248, 0.42); }
+    .st-balanced { background: rgba(74, 222, 128, 0.12); color: var(--mint); border: 1px solid rgba(74, 222, 128, 0.45); }
+    .st-over { background: rgba(245, 158, 11, 0.16); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.55); }
+
+    .budget-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .budget-track {
+      flex: 1;
+      height: 5px;
+      background: var(--well);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #232833;
+    }
+    .budget-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    /* Right Studio */
+    .overspend-banner {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: #FDE68A;
+    }
+    .video-preview {
+      aspect-ratio: 16 / 9;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background:
+        radial-gradient(circle at 50% 45%, rgba(255, 71, 26, 0.14), transparent 60%),
+        #0B0D12;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 20px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .yt-chip {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: rgba(17, 19, 24, 0.9);
+      border: 1px solid var(--border-strong);
+      color: var(--mint);
+    }
+    .timer-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px;
+    }
+    .timer-clock {
+      font-family: var(--font-mono);
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+    .note-input {
+      width: 100%;
+      background: var(--well);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      color: var(--text);
+      padding: 8px 10px;
+      font-size: 12px;
+      outline: none;
+    }
+    .note-input:focus { border-color: var(--mint); }
+
+    /* Activity Log */
+    .log-list {
+      display: flex;
+      flex-direction: column;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .log-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid #222631;
+      font-size: 12px;
+    }
+    .log-row:last-child { border-bottom: none; }
+
+    /* Architecture Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 720px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 20px 22px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.85);
+    }
+    pre.code-box {
+      background: #0D0F14;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: #D8DEE9;
+      overflow-x: auto;
+      margin: 8px 0 14px;
+    }
+
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(14px);
+      z-index: 120;
+      padding: 9px 16px;
+      border-radius: 8px;
+      background: #14171D;
+      border: 1px solid var(--mint);
+      color: var(--mint);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Top Bar: Mode Reuse Proof -->
+    <header class="pd-pod topbar">
+      <div class="brand-row">
+        <span class="brand-chip">AABIT · ROADMAPS</span>
+        <div id="projectTabs" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <button type="button" class="pd-pusher pd-pusher-sky" onclick="openArchModal()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          BE Architecture (0 New Tables)
+        </button>
+      </div>
+    </header>
+
+    <!-- Practice Balance KPI Strip -->
+    <section class="kpi-grid">
+      <div class="pd-pod kpi-card">
+        <div class="kpi-label">Explored</div>
+        <div class="kpi-value" style="color:var(--sky);" id="kpiExplored">0 / 0</div>
+        <div class="kpi-sub" id="kpiUnexploredSub">0 untouched drills</div>
+      </div>
+      <div class="pd-pod kpi-card">
+        <div class="kpi-label">Total Invested</div>
+        <div class="kpi-value" style="color:var(--text);" id="kpiInvested">0m</div>
+        <div class="kpi-sub" id="kpiSessionsSub">0 practice sessions</div>
+      </div>
+      <div class="pd-pod kpi-card">
+        <div class="kpi-label">Balanced</div>
+        <div class="kpi-value" style="color:var(--mint);" id="kpiBalanced">0</div>
+        <div class="kpi-sub">1.0x – 1.49x target</div>
+      </div>
+      <div class="pd-pod kpi-card">
+        <div class="kpi-label">Over-Spent</div>
+        <div class="kpi-value" style="color:var(--amber);" id="kpiOver">0</div>
+        <div class="kpi-sub">&ge; 1.5x target — rotate!</div>
+      </div>
+      <button type="button" class="pd-pusher pd-pusher-orange" onclick="suggestNextUnexplored()" style="padding:12px 16px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+        Suggest Next Unexplored
+      </button>
+    </section>
+
+    <!-- Main Split: Left Deck + Right Cockpit Studio -->
+    <main class="main-grid">
+      <!-- Left Column -->
+      <section class="pd-pod col-left" style="padding:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div>
+            <div class="mono" style="font-size:11px;font-weight:800;letter-spacing:0.05em;" id="deckTitle">50 DRAWING EXERCISES</div>
+            <div class="muted" style="font-size:11.5px;" id="deckHint">Same roadmap module — only 2 additive DB columns.</div>
+          </div>
+          <span class="mode-badge" id="modeBadge">PRACTICE DECK</span>
+        </div>
+
+        <!-- Level / Sprint Pills -->
+        <div class="level-pills" id="levelPills"></div>
+
+        <!-- Balance Filter Chips -->
+        <div class="filter-row" id="balanceChips"></div>
+
+        <!-- Exercise List -->
+        <div class="exercise-list" id="exerciseList"></div>
+      </section>
+
+      <!-- Right Column: Studio + Live Timer + Exercise Activity Log -->
+      <section class="col-right">
+        <div class="pd-pod" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+            <div>
+              <div class="mono" style="font-size:10.5px;font-weight:700;color:var(--orange);" id="stMeta">LVL 1 · MECHANICS</div>
+              <h2 style="margin:2px 0 0;font-size:17px;font-weight:800;" id="stTitle">Select an exercise</h2>
+            </div>
+            <span class="status-pill" id="stStatusPill">NEW</span>
+          </div>
+
+          <!-- Over-Spent Nudge Banner -->
+          <div id="overspendBanner" class="overspend-banner hidden">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              <span id="overspendText">You've spent 65m (2.2x target). Try an unexplored exercise to balance skill growth.</span>
+            </div>
+            <button type="button" class="pd-pusher pd-pusher-amber" onclick="suggestNextUnexplored()">Switch to Unexplored</button>
+          </div>
+
+          <!-- YouTube Timestamp Deep-Link Preview -->
+          <div class="video-preview">
+            <span class="yt-chip" id="ytStartChip">embed?start=0&amp;rel=0</span>
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#FF471A" stroke-width="1.6"><rect x="2" y="5" width="20" height="14" rx="4"/><polygon points="10 9 15 12 10 15 10 9" fill="#FF471A"/></svg>
+            <div style="font-size:14px;font-weight:700;" id="vidTitle">—</div>
+            <div class="mono muted" style="font-size:10.5px;" id="vidUrl">—</div>
+            <a id="vidOpenLink" href="#" target="_blank" rel="noopener noreferrer" class="pd-pusher pd-pusher-orange">Open Video at Timestamp</a>
+          </div>
+
+          <!-- Drill Assignment -->
+          <div class="dial-well" style="padding:11px 12px;">
+            <div class="mono muted" style="font-size:9.5px;font-weight:800;letter-spacing:0.06em;margin-bottom:4px;">DRILL INSTRUCTIONS</div>
+            <div style="font-size:12.5px;color:#D1D5DB;" id="stAssign">—</div>
+          </div>
+
+          <!-- Per-Exercise Budget Meter -->
+          <div class="dial-well" style="padding:11px 12px;display:flex;flex-direction:column;gap:6px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;" class="mono">
+              <span style="font-size:10px;color:var(--muted);">TIME BUDGET</span>
+              <span style="font-size:11px;font-weight:800;" id="stBudgetText">0m / 30m target</span>
+            </div>
+            <div class="budget-track" style="height:7px;">
+              <div class="budget-fill" id="stBudgetFill" style="width:0%;"></div>
+            </div>
+            <div class="mono muted" style="font-size:10px;" id="stMetaStats">0 sessions · never practiced</div>
+          </div>
+
+          <!-- Live Practice Timer -->
+          <div class="dial-well timer-strip">
+            <div>
+              <div class="mono muted" style="font-size:9.5px;font-weight:800;letter-spacing:0.06em;" id="timerState">READY TO PRACTICE</div>
+              <div class="timer-clock" id="timerClock">00:00</div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              <button type="button" class="pd-pusher pd-pusher-orange" id="timerToggleBtn" onclick="toggleTimer()">Start</button>
+              <button type="button" class="pd-pusher" onclick="quickLog(15)">+15m Quick Log</button>
+              <button type="button" class="pd-pusher pd-pusher-mint" onclick="saveTimerSession()">Save Session</button>
+            </div>
+          </div>
+          <input id="sessionNote" class="note-input" placeholder="Optional session note (e.g. 'Struggled with 45° cube yaw — retry next week')..." />
+        </div>
+
+        <!-- Exercise-Filtered Activity Log -->
+        <div class="pd-pod" style="padding:14px;display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="mono" style="font-size:11px;font-weight:800;">SESSION LOG</span>
+            <div style="display:flex;gap:6px;">
+              <button type="button" id="logScopeStep" class="f-chip active" onclick="setLogScope('step')">This Exercise</button>
+              <button type="button" id="logScopeAll" class="f-chip" onclick="setLogScope('all')">All Sessions</button>
+            </div>
+          </div>
+          <div class="dial-well" style="padding:6px 12px;">
+            <div class="log-list" id="logList"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Enterprise BE Architecture Modal -->
+  <div id="archModal" class="modal-backdrop hidden" onclick="closeArchModal()">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:14px;">
+        <span class="mono" style="font-size:12px;font-weight:800;color:var(--sky);">ENTERPRISE REUSE ARCHITECTURE · 0 NEW TABLES</span>
+        <button type="button" class="pd-pusher" onclick="closeArchModal()">Close</button>
+      </div>
+      <p style="font-size:12.5px;color:#CBD5E1;margin-top:0;">
+        Instead of building a separate Exercise module, extend existing <code>roadmap_project</code>, <code>roadmap_step</code>, and <code>roadmap_activity_log</code> with <strong>2 additive columns + 1 composite index</strong>. 100% backward-compatible with existing Linear roadmaps.
+      </p>
+      <div class="mono" style="font-size:10px;color:var(--mint);font-weight:700;">1. MIGRATION: V14__roadmap_practice_mode.sql</div>
+      <pre class="code-box">ALTER TABLE roadmap_project
+  ADD COLUMN mode VARCHAR(20) NOT NULL DEFAULT 'LINEAR'; -- 'LINEAR' | 'PRACTICE'
+
+ALTER TABLE roadmap_step
+  ADD COLUMN target_minutes INTEGER NOT NULL DEFAULT 30;
+
+CREATE INDEX idx_roadmap_activity_project_step
+  ON roadmap_activity_log (project_id, step_id, started_at DESC);</pre>
+
+      <div class="mono" style="font-size:10px;color:var(--mint);font-weight:700;">2. ZERO-N+1 AGGREGATION IN RoadmapService.toResponse()</div>
+      <pre class="code-box">// Existing batched query already loads all logs for all user projects!
+Map&lt;UUID, List&lt;RoadmapActivityLog&gt;&gt; logsByStep = logs.stream()
+    .filter(l -&gt; l.getStepId() != null)
+    .collect(Collectors.groupingBy(RoadmapActivityLog::getStepId));
+
+// Compute per-step stats in O(N) memory (0 extra SQL queries):
+//   practicedMinutes, sessionCount, lastPracticedAt, balanceStatus</pre>
+
+      <div class="mono" style="font-size:10px;color:var(--mint);font-weight:700;">3. REUSED ENDPOINTS (NO NEW CONTROLLERS)</div>
+      <pre class="code-box">POST   /api/v1/roadmaps/import         -- accepts optional mode &amp; targetMinutes
+POST   /api/v1/roadmaps/activity       -- already logs durationMinutes + stepId!
+PATCH  /api/v1/roadmaps/steps/{id}/toggle
+GET    /api/v1/roadmaps                -- returns additive step stats fields</pre>
+
+      <div class="mono" style="font-size:10px;color:var(--mint);font-weight:700;">4. FRONTEND DEEP-LINK REUSE (0 BE CHANGE)</div>
+      <pre class="code-box">// Parse ?t=364 or ?t=6m04s from existing step.url into YouTube embed &amp;start=364
+// Existing src: youtube-nocookie.com/embed/${vid}?rel=0&amp;start=${startSec}</pre>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const VID_ID = '1aJOCrG8JEU';
+
+    const projects = [
+      {
+        id: 'p_draw',
+        title: '50 Drawing Exercises',
+        mode: 'PRACTICE',
+        status: 'ACTIVE',
+        steps: [
+          { id: 'd1', num: 1, lvl: 1, lvlLabel: 'LVL 1 · Mechanics', title: 'Controlled Lines', ts: 35, target: 30, assign: 'Draw 3 sets of straight lines (small, medium, long) and trace over each 8 times matching closely; repeat with a wavy line.', done: true },
+          { id: 'd2', num: 2, lvl: 1, lvlLabel: 'LVL 1 · Mechanics', title: 'Point Coordination', ts: 54, target: 30, assign: 'Place a dot and draw straight lines radially through it matching equal length on both sides.', done: true },
+          { id: 'd3', num: 3, lvl: 1, lvlLabel: 'LVL 1 · Mechanics', title: 'Coin Flips', ts: 77, target: 30, assign: 'Draw a coin rotating from edge-on line through wider ellipses to a full circle.', done: false },
+          { id: 'd4', num: 6, lvl: 2, lvlLabel: 'LVL 2 · Visual Coord', title: 'Shape Matching', ts: 155, target: 30, assign: 'Draw a simple shape and replicate it beside it using negative space as anchors.', done: false },
+          { id: 'd5', num: 7, lvl: 2, lvlLabel: 'LVL 2 · Visual Coord', title: 'Reflections', ts: 175, target: 30, assign: 'Mirror a shape across an axis so your brain interprets rather than copying 1:1.', done: false },
+          { id: 'd6', num: 9, lvl: 2, lvlLabel: 'LVL 2 · Visual Coord', title: 'Silhouettes', ts: 229, target: 30, assign: 'Match only the outer contour by squinting; then layer internal shadow shapes.', done: false },
+          { id: 'd7', num: 12, lvl: 3, lvlLabel: 'LVL 3 · Form Const.', title: 'Krenz Cushart Cube Grid', ts: 364, target: 45, assign: 'Rotate squares from top-down (0° to 67.5°), then draw boxes row by row combining yaw and pitch.', done: false },
+          { id: 'd8', num: 14, lvl: 3, lvlLabel: 'LVL 3 · Form Const.', title: 'Dynamic Boxes', ts: 482, target: 30, assign: 'Draw an off-center plus sign (horizon + vertical center) and converge 1-point boxes in depth.', done: false },
+          { id: 'd9', num: 16, lvl: 4, lvlLabel: 'LVL 4 · Manipulation', title: 'Slicing & Combination', ts: 576, target: 30, assign: 'Slice planes through boxes/cylinders and trace intersection seams clearly.', done: false },
+          { id: 'd10', num: 20, lvl: 4, lvlLabel: 'LVL 4 · Manipulation', title: 'Bending', ts: 740, target: 30, assign: 'Twist forms and find compression pinch points translating to clothing folds.', done: false },
+          { id: 'd11', num: 21, lvl: 5, lvlLabel: 'LVL 5 · Interpretation', title: 'Organic Volumes', ts: 807, target: 30, assign: 'Draw a blob with directional arrow and wrap asymmetric crescent contours around it.', done: false },
+          { id: 'd12', num: 24, lvl: 5, lvlLabel: 'LVL 5 · Interpretation', title: 'Mannequinization', ts: 916, target: 45, assign: 'Break a human figure into boxes and cylinders; recreate from imagination.', done: false },
+          { id: 'd13', num: 27, lvl: 6, lvlLabel: 'LVL 6 · Rendering', title: 'Textured Gradients', ts: 1118, target: 30, assign: 'Render dark-to-light strips using hatching, bark, weaves, rocks, and cheetah spots.', done: false },
+          { id: 'd14', num: 33, lvl: 7, lvlLabel: 'LVL 7 · Observation', title: 'Gesture Drawing (2m)', ts: 1643, target: 30, assign: 'Capture pose energy and story in under 2 minutes using opposing ellipses and twists.', done: false },
+          { id: 'd15', num: 38, lvl: 8, lvlLabel: 'LVL 8 · Spatial', title: 'Subject Scaling', ts: 1844, target: 30, assign: 'Anchor one body landmark to the horizon line and keep the above/below ratio constant.', done: false },
+          { id: 'd16', num: 42, lvl: 9, lvlLabel: 'LVL 9 · Visual Library', title: 'Asaro Head Study', ts: 2116, target: 45, assign: 'Rotate the planar Asaro head model on Sketchfab and draw from varied angles.', done: false },
+          { id: 'd17', num: 49, lvl: 10, lvlLabel: 'LVL 10 · Imagination', title: 'The Daily Highlight', ts: 2447, target: 30, assign: 'Draw one memorable event from your day from memory to diagnose weak spots.', done: false },
+          { id: 'd18', num: 50, lvl: 10, lvlLabel: 'LVL 10 · Imagination', title: 'Continuity Drawing', ts: 2504, target: 45, assign: 'Keep one subject consistent across a continuous imagined sequence of actions.', done: false }
+        ],
+        logs: [
+          { id: 'l1', stepId: 'd1', mins: 30, ago: '5d ago', note: 'Solid straight lines; wavy lines still drift.' },
+          { id: 'l2', stepId: 'd1', mins: 25, ago: '3d ago', note: 'Warmup repeat — much tighter grouping.' },
+          { id: 'l3', stepId: 'd1', mins: 20, ago: '1d ago', note: 'Another warmup — ready to rotate off this drill.' },
+          { id: 'l4', stepId: 'd2', mins: 35, ago: '2d ago', note: 'Clean symmetry through center dot.' },
+          { id: 'l5', stepId: 'd3', mins: 15, ago: '4d ago', note: 'Narrow ellipses still pinch at edges.' },
+          { id: 'l6', stepId: 'd7', mins: 75, ago: '1d ago', note: 'Grinded 45° and 67.5° rows hard.' },
+          { id: 'l7', stepId: 'd11', mins: 30, ago: '3d ago', note: 'Good crescent spacing around twist.' }
+        ]
+      },
+      {
+        id: 'p_linear',
+        title: 'The Grand Omnibus',
+        mode: 'LINEAR',
+        status: 'ACTIVE',
+        steps: [
+          { id: 'g1', num: 1, lvl: 1, lvlLabel: 'Sprint 1 · Ink Control', title: 'Shoulder Pulls & Ghosted Lines', ts: 0, target: 30, assign: 'Complete 2 pages of confident shoulder-driven ghosted lines.', done: true },
+          { id: 'g2', num: 2, lvl: 1, lvlLabel: 'Sprint 1 · Ink Control', title: 'Confident Curves & Sweeps', ts: 0, target: 30, assign: 'Practice C and S curve sweeps across full page width.', done: true },
+          { id: 'g3', num: 3, lvl: 2, lvlLabel: 'Sprint 2 · Perspective', title: '3D Rotating Cube Grid', ts: 0, target: 45, assign: 'Freehand 5x5 rotating box sheet without ruler.', done: false }
+        ],
+        logs: [
+          { id: 'gl1', stepId: 'g1', mins: 35, ago: '2d ago', note: 'Smooth shoulder control.' },
+          { id: 'gl2', stepId: 'g2', mins: 50, ago: '1d ago', note: 'Over-practiced S-curves, move to cubes next.' }
+        ]
+      }
+    ];
+
+    let activeProjectId = 'p_draw';
+    let activeStepId = 'd1';
+    let lvlFilter = 'ALL';
+    let balanceFilter = 'ALL';
+    let logScope = 'step';
+    let suggestedId = null;
+
+    let timerRunning = false;
+    let timerSec = 0;
+    let timerHandle = null;
+    let toastTimer = null;
+
+    function currentProject() {
+      return projects.find(p => p.id === activeProjectId) || projects[0];
+    }
+
+    function fmtMins(m) {
+      if (m < 60) return `${m}m`;
+      const h = Math.floor(m / 60);
+      const r = m % 60;
+      return r > 0 ? `${h}h ${r}m` : `${h}h`;
+    }
+
+    function fmtClock(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function fmtTs(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function esc(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+    }
+
+    function stepStats(proj, step) {
+      const stepLogs = proj.logs.filter(l => l.stepId === step.id);
+      const mins = stepLogs.reduce((acc, l) => acc + l.mins, 0);
+      const sessions = stepLogs.length;
+      const lastAgo = stepLogs[0]?.ago || 'never';
+      const ratio = step.target > 0 ? mins / step.target : 0;
+      let status = 'NEW';
+      if (mins === 0) status = 'NEW';
+      else if (ratio >= 1.5) status = 'OVER';
+      else if (ratio >= 1.0) status = 'BALANCED';
+      else status = 'ACTIVE';
+      return { mins, sessions, lastAgo, ratio, status, stepLogs };
+    }
+
+    function renderAll() {
+      const proj = currentProject();
+
+      // Top project switcher tabs
+      document.getElementById('projectTabs').innerHTML = projects.map(p => `
+        <button type="button" class="pd-pusher ${p.id === proj.id ? 'pd-pusher-orange' : ''}" onclick="switchProject('${p.id}')">
+          ${esc(p.title)} (${p.mode})
+        </button>`).join('');
+
+      document.getElementById('deckTitle').textContent = proj.title.toUpperCase();
+      const mb = document.getElementById('modeBadge');
+      mb.textContent = proj.mode === 'PRACTICE' ? 'PRACTICE DECK' : 'LINEAR ROADMAP';
+      mb.style.background = proj.mode === 'PRACTICE' ? 'rgba(56,189,248,0.12)' : 'rgba(74,222,128,0.12)';
+      mb.style.color = proj.mode === 'PRACTICE' ? 'var(--sky)' : 'var(--mint)';
+      mb.style.border = `1px solid ${proj.mode === 'PRACTICE' ? 'rgba(56,189,248,0.45)' : 'rgba(74,222,128,0.45)'}`;
+
+      // Aggregate KPI balance
+      const allStats = proj.steps.map(s => ({ s, st: stepStats(proj, s) }));
+      const explored = allStats.filter(x => x.st.mins > 0).length;
+      const balanced = allStats.filter(x => x.st.status === 'BALANCED').length;
+      const over = allStats.filter(x => x.st.status === 'OVER').length;
+      const totalMins = proj.logs.reduce((acc, l) => acc + l.mins, 0);
+
+      document.getElementById('kpiExplored').textContent = `${explored} / ${proj.steps.length}`;
+      document.getElementById('kpiUnexploredSub').textContent = `${proj.steps.length - explored} untouched drills`;
+      document.getElementById('kpiInvested').textContent = fmtMins(totalMins);
+      document.getElementById('kpiSessionsSub').textContent = `${proj.logs.length} practice sessions`;
+      document.getElementById('kpiBalanced').textContent = String(balanced);
+      document.getElementById('kpiOver').textContent = String(over);
+
+      // Level / Sprint Pills with Segmented Bars
+      const lvls = Array.from(new Set(proj.steps.map(s => s.lvl))).sort((a, b) => a - b);
+      const allSegs = allStats.slice(0, 8).map(x => `<span class="${x.st.status === 'OVER' ? 'over' : (x.st.mins > 0 ? 'done' : '')}"></span>`).join('');
+      let lvlHtml = `
+        <button type="button" class="lvl-btn ${lvlFilter === 'ALL' ? 'active' : ''}" onclick="setLvlFilter('ALL')">
+          <span>ALL ${proj.steps.length}</span>
+          <div class="seg-bar">${allSegs}</div>
+        </button>`;
+      for (const n of lvls) {
+        const items = allStats.filter(x => x.s.lvl === n);
+        const expCount = items.filter(x => x.st.mins > 0).length;
+        const segs = items.map(x => `<span class="${x.st.status === 'OVER' ? 'over' : (x.st.mins > 0 ? 'done' : '')}"></span>`).join('');
+        lvlHtml += `
+          <button type="button" class="lvl-btn ${lvlFilter === n ? 'active' : ''}" onclick="setLvlFilter(${n})">
+            <span>${proj.mode === 'PRACTICE' ? 'LVL' : 'S'} ${n} · ${expCount}/${items.length}</span>
+            <div class="seg-bar">${segs}</div>
+          </button>`;
+      }
+      document.getElementById('levelPills').innerHTML = lvlHtml;
+
+      // Balance filter chips
+      const chipDefs = [
+        { k: 'ALL', label: `All (${allStats.length})` },
+        { k: 'NEW', label: `Unexplored (${allStats.filter(x => x.st.status === 'NEW').length})` },
+        { k: 'ACTIVE', label: `In Progress (${allStats.filter(x => x.st.status === 'ACTIVE').length})` },
+        { k: 'BALANCED', label: `Balanced (${balanced})` },
+        { k: 'OVER', label: `Over-Spent (${over})`, warn: true }
+      ];
+      document.getElementById('balanceChips').innerHTML = chipDefs.map(c => `
+        <button type="button" class="f-chip ${balanceFilter === c.k ? 'active' : ''} ${c.warn && balanceFilter === c.k ? 'warn' : ''}" onclick="setBalanceFilter('${c.k}')">
+          ${c.label}
+        </button>`).join('');
+
+      // Exercise rows
+      const visible = allStats.filter(({ s, st }) => {
+        if (lvlFilter !== 'ALL' && s.lvl !== lvlFilter) return false;
+        if (balanceFilter !== 'ALL' && st.status !== balanceFilter) return false;
+        return true;
+      });
+
+      const listEl = document.getElementById('exerciseList');
+      if (!visible.length) {
+        listEl.innerHTML = `<div class="dial-well" style="padding:20px;text-align:center;" class="muted"><span class="mono muted" style="font-size:11px;">No exercises match this filter.</span></div>`;
+      } else {
+        listEl.innerHTML = visible.map(({ s, st }) => {
+          const fillPct = Math.min(100, Math.round(st.ratio * 100));
+          const fillColor = st.status === 'OVER' ? 'var(--amber)' : st.status === 'BALANCED' ? 'var(--mint)' : st.status === 'ACTIVE' ? 'var(--sky)' : '#2E3442';
+          const pillCls = st.status === 'OVER' ? 'st-over' : st.status === 'BALANCED' ? 'st-balanced' : st.status === 'ACTIVE' ? 'st-active' : 'st-new';
+          const pillTxt = st.status === 'OVER' ? 'OVER-SPENT' : st.status;
+          return `
+            <div class="ex-row ${s.id === activeStepId ? 'selected' : ''} ${s.id === suggestedId ? 'suggested' : ''}" onclick="selectStep('${s.id}')">
+              <div class="ex-top">
+                <div style="display:flex;align-items:flex-start;gap:9px;min-width:0;">
+                  <span class="ex-num ${st.status === 'OVER' ? 'over' : (st.mins > 0 ? 'done' : '')}">EX ${String(s.num).padStart(2, '0')}</span>
+                  <div style="min-width:0;">
+                    <div style="font-size:13px;font-weight:700;color:var(--text);">${esc(s.title)}</div>
+                    <div class="mono muted" style="font-size:10px;">${esc(s.lvlLabel)}${s.ts ? ` · ${fmtTs(s.ts)}` : ''}</div>
+                  </div>
+                </div>
+                <span class="status-pill ${pillCls}">${pillTxt}</span>
+              </div>
+              <div class="budget-row">
+                <div class="budget-track"><div class="budget-fill" style="width:${fillPct}%;background:${fillColor};"></div></div>
+                <span class="mono muted" style="font-size:10px;white-space:nowrap;">${st.mins}m / ${s.target}m · ${st.sessions}x · ${st.lastAgo}</span>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      // Active Right Studio
+      const step = proj.steps.find(s => s.id === activeStepId) || proj.steps[0];
+      if (!step) return;
+      activeStepId = step.id;
+      const st = stepStats(proj, step);
+
+      document.getElementById('stMeta').textContent = `${step.lvlLabel.toUpperCase()} · EX ${String(step.num).padStart(2, '0')}`;
+      document.getElementById('stTitle').textContent = step.title;
+      const stPill = document.getElementById('stStatusPill');
+      stPill.textContent = st.status === 'OVER' ? `OVER-SPENT (${st.ratio.toFixed(1)}x)` : st.status;
+      stPill.className = `status-pill ${st.status === 'OVER' ? 'st-over' : st.status === 'BALANCED' ? 'st-balanced' : st.status === 'ACTIVE' ? 'st-active' : 'st-new'}`;
+
+      const overBanner = document.getElementById('overspendBanner');
+      if (st.status === 'OVER') {
+        overBanner.classList.remove('hidden');
+        document.getElementById('overspendText').textContent =
+          `You've logged ${fmtMins(st.mins)} (${st.ratio.toFixed(1)}x of ${step.target}m target). Rotate to an unexplored exercise for balanced growth.`;
+      } else {
+        overBanner.classList.add('hidden');
+      }
+
+      const url = step.ts > 0 ? `https://youtu.be/${VID_ID}?t=${step.ts}` : `https://www.youtube.com/watch?v=${VID_ID}`;
+      document.getElementById('ytStartChip').textContent = `embed?start=${step.ts}&rel=0`;
+      document.getElementById('vidTitle').textContent = step.title;
+      document.getElementById('vidUrl').textContent = url;
+      document.getElementById('vidOpenLink').href = url;
+      document.getElementById('stAssign').textContent = step.assign;
+
+      document.getElementById('stBudgetText').textContent = `${fmtMins(st.mins)} / ${step.target}m target (${Math.round(st.ratio * 100)}%)`;
+      const fill = document.getElementById('stBudgetFill');
+      fill.style.width = `${Math.min(100, Math.round(st.ratio * 100))}%`;
+      fill.style.background = st.status === 'OVER' ? 'var(--amber)' : st.status === 'BALANCED' ? 'var(--mint)' : st.status === 'ACTIVE' ? 'var(--sky)' : '#2E3442';
+      document.getElementById('stMetaStats').textContent = `${st.sessions} session${st.sessions === 1 ? '' : 's'} · last practiced: ${st.lastAgo}`;
+
+      // Activity Log
+      document.getElementById('logScopeStep').className = `f-chip ${logScope === 'step' ? 'active' : ''}`;
+      document.getElementById('logScopeAll').className = `f-chip ${logScope === 'all' ? 'active' : ''}`;
+      const logsToShow = logScope === 'step' ? st.stepLogs : proj.logs;
+      const logEl = document.getElementById('logList');
+      if (!logsToShow.length) {
+        logEl.innerHTML = `<div class="muted" style="padding:12px 0;font-size:12px;">No sessions logged yet for this exercise. Start the timer or click <strong>+15m Quick Log</strong>.</div>`;
+      } else {
+        logEl.innerHTML = logsToShow.map(l => {
+          const lStep = proj.steps.find(x => x.id === l.stepId);
+          return `
+            <div class="log-row">
+              <div style="min-width:0;">
+                <div style="font-weight:600;color:var(--text);">${esc(lStep ? lStep.title : 'Session')}</div>
+                <div class="muted" style="font-size:11.5px;">${esc(l.note || 'Focused practice session')}</div>
+              </div>
+              <div class="mono" style="text-align:right;flex-shrink:0;">
+                <div style="color:var(--mint);font-weight:800;">${l.mins}m</div>
+                <div class="muted" style="font-size:10px;">${esc(l.ago)}</div>
+              </div>
+            </div>`;
+        }).join('');
+      }
+    }
+
+    function switchProject(id) {
+      activeProjectId = id;
+      lvlFilter = 'ALL';
+      balanceFilter = 'ALL';
+      suggestedId = null;
+      const proj = currentProject();
+      activeStepId = proj.steps[0]?.id || '';
+      stopTimer();
+      renderAll();
+    }
+
+    function setLvlFilter(lvl) { lvlFilter = lvl; renderAll(); }
+    function setBalanceFilter(f) { balanceFilter = f; renderAll(); }
+    function setLogScope(scope) { logScope = scope; renderAll(); }
+    function selectStep(id) { activeStepId = id; if (suggestedId === id) suggestedId = null; renderAll(); }
+
+    function suggestNextUnexplored() {
+      const proj = currentProject();
+      const pool = proj.steps.filter(s => lvlFilter === 'ALL' || s.lvl === lvlFilter);
+      const ranked = pool
+        .map(s => ({ s, st: stepStats(proj, s) }))
+        .sort((a, b) => a.st.mins - b.st.mins);
+      const pick = ranked[0];
+      if (!pick) return;
+      balanceFilter = 'ALL';
+      activeStepId = pick.s.id;
+      suggestedId = pick.s.id;
+      renderAll();
+      showToast(
+        pick.st.mins === 0
+          ? `Suggested unexplored: "${pick.s.title}" (0m practiced).`
+          : `All explored — picked least practiced: "${pick.s.title}" (${pick.st.mins}m).`
+      );
+    }
+
+    function toggleTimer() {
+      timerRunning = !timerRunning;
+      document.getElementById('timerToggleBtn').textContent = timerRunning ? 'Pause' : 'Resume';
+      document.getElementById('timerState').textContent = timerRunning ? 'FOCUSING · LIVE SESSION' : 'PAUSED';
+      if (timerRunning) {
+        timerHandle = setInterval(() => {
+          timerSec++;
+          document.getElementById('timerClock').textContent = fmtClock(timerSec);
+        }, 1000);
+      } else {
+        clearInterval(timerHandle);
+      }
+    }
+
+    function stopTimer() {
+      timerRunning = false;
+      clearInterval(timerHandle);
+      timerSec = 0;
+      document.getElementById('timerClock').textContent = '00:00';
+      document.getElementById('timerToggleBtn').textContent = 'Start';
+      document.getElementById('timerState').textContent = 'READY TO PRACTICE';
+    }
+
+    function logMinutes(mins) {
+      const proj = currentProject();
+      const step = proj.steps.find(s => s.id === activeStepId);
+      if (!step) return;
+      const note = document.getElementById('sessionNote').value.trim() || 'Focused drill practice';
+      proj.logs.unshift({
+        id: 'l' + Date.now(),
+        stepId: step.id,
+        mins,
+        ago: 'just now',
+        note
+      });
+      document.getElementById('sessionNote').value = '';
+      renderAll();
+      const st = stepStats(proj, step);
+      showToast(
+        st.status === 'OVER'
+          ? `Logged ${mins}m — "${step.title}" is now OVER-SPENT (${st.mins}m / ${step.target}m).`
+          : `Logged ${mins}m on "${step.title}"!`
+      );
+    }
+
+    function quickLog(mins) { logMinutes(mins); }
+    function saveTimerSession() {
+      const mins = Math.max(1, Math.round(timerSec / 60) || 1);
+      logMinutes(mins);
+      stopTimer();
+    }
+
+    function openArchModal() { document.getElementById('archModal').classList.remove('hidden'); }
+    function closeArchModal() { document.getElementById('archModal').classList.add('hidden'); }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeArchModal();
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
